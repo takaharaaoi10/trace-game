@@ -1,0 +1,1909 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>TRACE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+/* ── Themes ─────────────────────────────────────────────────────── */
+:root{--bg:#08080a;--surface:#111114;--tile:#1a1a1f;--tile-b:#252529;--gone:#0d0d10;
+  --player:#d4f064;--pg:rgba(212,240,100,.18);--accent:#d4f064;--dim:#2a2a30;
+  --muted:#4a4a55;--text:#e2e2ea;--tdim:#5a5a68;--danger:#ff5252;--perfect:#64e0f0;
+  --gold:#f5c842;--silver:#a0aabb;--bronze:#cd7c3a;--ob:#131318;--ob-b:#1c1c23;
+  --cell:52px;--gap:5px}
+[data-theme="retro"]{--bg:#000d00;--surface:#001200;--tile:#001900;--tile-b:#003300;
+  --gone:#000800;--player:#00ff41;--pg:rgba(0,255,65,.12);--accent:#00ff41;--dim:#002200;
+  --muted:#004400;--text:#00cc33;--tdim:#006622;--danger:#ff4444;--perfect:#00ffff;
+  --ob:#000a00;--ob-b:#001a00}
+[data-theme="neon"]{--bg:#06000f;--surface:#0d0020;--tile:#160030;--tile-b:#220048;
+  --gone:#08000f;--player:#ff00ff;--pg:rgba(255,0,255,.12);--accent:#ff00ff;--dim:#180038;
+  --muted:#330066;--text:#e8c0ff;--tdim:#6633aa;--danger:#ff3333;--perfect:#00ffff;
+  --ob:#0d0020;--ob-b:#1a003a}
+[data-theme="hc"]{--bg:#000;--surface:#000;--tile:#1e1e1e;--tile-b:#444;--gone:#0a0a0a;
+  --player:#fff;--pg:rgba(255,255,255,.15);--accent:#fff;--dim:#222;--muted:#555;
+  --text:#fff;--tdim:#888;--danger:#f00;--perfect:#0ff;--ob:#111;--ob-b:#333}
+
+/* ── Base ───────────────────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--text);
+  font-family:'DM Mono',monospace;overflow:hidden;user-select:none;
+  -webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+body::before{content:'';position:fixed;inset:0;opacity:.025;pointer-events:none;z-index:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+/* Focus ring — visible for keyboard nav, hidden for mouse */
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+
+/* ── Layout ─────────────────────────────────────────────────────── */
+#app{position:relative;z-index:1;width:100%;height:100%;display:flex;
+  flex-direction:column;align-items:center;justify-content:center;padding:10px 16px}
+#header{display:flex;align-items:center;justify-content:space-between;
+  width:100%;max-width:440px;margin-bottom:8px}
+#title{font-family:'Bebas Neue',sans-serif;font-size:42px;letter-spacing:.12em;line-height:1}
+#daily-dot{display:none;width:7px;height:7px;border-radius:50%;background:var(--accent);
+  margin-left:8px;flex-shrink:0;cursor:help}
+#daily-dot.on{display:inline-block}
+#level-badge{background:transparent;border:1px solid var(--tile-b);border-radius:6px;
+  padding:4px 10px;font-size:10px;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--tdim);cursor:pointer;transition:border-color .15s,color .15s}
+#level-badge:hover{border-color:var(--muted);color:var(--text)}
+
+/* ── Score ──────────────────────────────────────────────────────── */
+#score-wrap{display:flex;align-items:baseline;gap:6px;margin-bottom:4px}
+#score-num{font-family:'Bebas Neue',sans-serif;font-size:78px;line-height:1;
+  color:var(--accent);transition:color .25s;letter-spacing:.04em;transform-origin:center bottom}
+#score-pct{font-family:'Bebas Neue',sans-serif;font-size:28px;color:var(--dim);
+  letter-spacing:.06em;padding-bottom:3px}
+@keyframes pulse-score{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+.score-pulse{animation:pulse-score .18s ease-out}
+
+/* ── HUD ────────────────────────────────────────────────────────── */
+#hud{display:flex;align-items:center;gap:12px;margin-bottom:10px;
+  font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--tdim);
+  flex-wrap:wrap;justify-content:center}
+.hud-val{color:var(--text)}
+#timer-display{color:var(--danger);font-weight:500}
+#timer-display.urgent{animation:blink .5s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+#status{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--tdim);
+  min-height:13px;margin-bottom:10px;text-align:center;transition:color .2s}
+
+/* ── Grid ───────────────────────────────────────────────────────── */
+#grid{display:grid;gap:var(--gap)}
+.cell{width:var(--cell);height:var(--cell);border-radius:5px;position:relative;
+  transition:box-shadow .08s;border:1px solid transparent}
+.cell.intact{background:var(--tile);border-color:var(--tile-b)}
+.cell.obstacle{background:var(--ob);border-color:var(--ob-b)}
+.cell.obstacle::after{content:'';position:absolute;inset:35%;
+  background:var(--ob-b);border-radius:1px}
+.cell.player{background:var(--player);border-color:var(--player);
+  box-shadow:0 0 18px var(--pg),0 0 4px rgba(212,240,100,.3)}
+.cell.player::after{content:'';position:absolute;inset:14px;
+  background:rgba(0,0,0,.35);border-radius:3px}
+.cell.trail{background:var(--gone);border-color:transparent}
+.hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:11px;color:var(--tdim);pointer-events:none;opacity:0;
+  transition:opacity .15s;font-weight:500}
+body.hints-on .cell.intact .hint{opacity:1}
+body.hints-on .cell.intact[data-exits="1"] .hint{color:var(--danger)}
+body.hints-on .cell.intact[data-exits="1"] .hint::before{content:'! ';
+  font-size:8px;vertical-align:1px;opacity:.7}
+body.hints-on .cell.intact[data-exits="2"] .hint{color:var(--gold)}
+/* Player dead-end indicator: hatching pattern overlay */
+.cell.player.trapped::after{content:'';position:absolute;inset:0;border-radius:4px;
+  background:repeating-linear-gradient(
+    45deg,transparent,transparent 4px,rgba(255,82,82,.25) 4px,rgba(255,82,82,.25) 5px);
+  pointer-events:none}
+@keyframes crumble{
+  0%  {background:var(--accent);opacity:.85;transform:scale(1.04) rotate(0deg)}
+  15% {background:color-mix(in srgb,var(--accent) 70%,var(--gone));
+       opacity:.65;transform:scale(.95) rotate(-2deg)}
+  45% {background:color-mix(in srgb,var(--accent) 30%,var(--gone));
+       opacity:.38;transform:scale(.84) rotate(4deg)}
+  75% {background:var(--gone);opacity:.14;transform:scale(.72) rotate(-2deg)}
+  100%{background:var(--gone);opacity:0;transform:scale(.65) rotate(3deg)}}
+/* Shimmer flash on the leaving cell */
+@keyframes crumble-flash{
+  0%{box-shadow:0 0 12px var(--accent),inset 0 0 8px var(--accent)}
+  100%{box-shadow:none}}
+.cell.crumbling{
+  animation:crumble .28s cubic-bezier(.4,0,.2,1) forwards,
+            crumble-flash .12s ease-out forwards;
+  border-color:transparent;animation-fill-mode:forwards}
+@keyframes shake{0%,100%{transform:translateX(0)}
+  15%{transform:translateX(-5px) translateY(2px)}
+  30%{transform:translateX(5px) translateY(-2px)}
+  45%{transform:translateX(-4px)}60%{transform:translateX(4px)}
+  75%{transform:translateX(-2px)}90%{transform:translateX(2px)}}
+#grid.shaking{animation:shake .35s ease-out}
+#grid.near-perfect .cell.player{
+  box-shadow:0 0 28px var(--pg),0 0 60px var(--pg),0 0 6px rgba(212,240,100,.4)}
+/* Near-perfect grid scale pulse — builds tension */
+@keyframes tension-pulse{
+  0%,100%{transform:scale(1)}
+  50%{transform:scale(1.018)}}
+#grid.near-perfect{animation:tension-pulse 1.6s ease-in-out infinite;
+  transform-origin:center center}
+#grid.near-perfect.shaking{animation:shake .35s ease-out}
+
+/* ── Vignette ───────────────────────────────────────────────────── */
+#vignette{position:fixed;inset:0;pointer-events:none;z-index:49;transition:box-shadow .05s}
+#vignette.flash{box-shadow:inset 0 0 120px rgba(255,82,82,.5)}
+
+/* ── Controls ───────────────────────────────────────────────────── */
+#controls{display:flex;align-items:center;gap:16px;margin-top:10px}
+#dpad{display:flex;flex-direction:column;align-items:center;gap:4px}
+.drow{display:flex;gap:4px}
+.cbtn{width:40px;height:40px;background:var(--surface);border:1px solid var(--tile-b);
+  border-radius:7px;color:var(--muted);font-size:14px;cursor:pointer;display:flex;
+  align-items:center;justify-content:center;transition:background .08s,color .08s;
+  touch-action:none}
+.cbtn:active,.cbtn.pressed{background:var(--tile-b);color:var(--text);border-color:var(--muted)}
+#undo-col{display:flex;flex-direction:column;align-items:center;gap:4px}
+#undo-btn{width:44px;height:44px;background:var(--surface);border:1px solid var(--tile-b);
+  border-radius:7px;color:var(--muted);font-size:15px;cursor:pointer;display:flex;
+  align-items:center;justify-content:center;transition:all .1s}
+#undo-btn:not(:disabled):hover{border-color:var(--muted);color:var(--text)}
+#undo-btn:active:not(:disabled){background:var(--tile-b)}
+#undo-btn:disabled{opacity:.28;cursor:not-allowed}
+#undo-count{font-size:9px;letter-spacing:.1em;color:var(--tdim);text-align:center}
+
+/* ── Bottom bar ─────────────────────────────────────────────────── */
+#bottom{margin-top:10px;display:flex;align-items:center;gap:8px;
+  flex-wrap:wrap;justify-content:center}
+.txt-btn{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--tdim);background:none;
+  border:1px solid var(--tile-b);border-radius:5px;padding:6px 11px;
+  cursor:pointer;transition:color .1s,border-color .1s}
+.txt-btn:hover{color:var(--text);border-color:var(--muted)}
+
+/* ── Overlays ───────────────────────────────────────────────────── */
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.86);z-index:200;opacity:0;pointer-events:none;
+  transition:opacity .2s;padding:16px}
+.overlay.show{opacity:1;pointer-events:all}
+.panel{background:var(--surface);border:1px solid var(--tile-b);border-radius:14px;
+  padding:24px 20px;width:100%;max-width:380px;display:flex;flex-direction:column;
+  gap:14px;max-height:90vh;overflow-y:auto}
+.panel-title{font-family:'Bebas Neue',sans-serif;font-size:26px;
+  letter-spacing:.1em;text-align:center}
+.close-btn{align-self:center;margin-top:2px}
+
+/* ── Tutorial ───────────────────────────────────────────────────── */
+#tutorial-overlay .panel{gap:18px;max-width:340px}
+#tutorial-overlay .panel-title{font-size:48px;color:var(--accent)}
+.tut-tagline{font-size:12px;letter-spacing:.18em;text-transform:uppercase;
+  color:var(--tdim);text-align:center;margin-top:-10px}
+.tut-steps{display:flex;flex-direction:column;gap:11px}
+.tut-step{display:flex;align-items:flex-start;gap:12px;font-size:11px;
+  letter-spacing:.06em;color:var(--text);line-height:1.5}
+.tut-icon{font-size:16px;min-width:20px;text-align:center;
+  margin-top:1px;color:var(--accent);flex-shrink:0}
+.tut-start{width:100%;font-family:'DM Mono',monospace;font-size:12px;
+  letter-spacing:.18em;text-transform:uppercase;background:var(--accent);
+  color:#0a0a0b;border:none;border-radius:8px;padding:12px;
+  cursor:pointer;font-weight:500;transition:opacity .15s}
+.tut-start:hover{opacity:.88}
+
+/* ── End Screen ─────────────────────────────────────────────────── */
+#end-screen .panel{gap:0;padding:20px}
+#end-header{text-align:center;margin-bottom:16px}
+#end-score-big{font-family:'Bebas Neue',sans-serif;font-size:96px;line-height:1;
+  letter-spacing:.06em;transition:color .3s;margin-bottom:4px}
+#end-score-sub{font-size:10px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--tdim);margin-bottom:6px}
+#end-msg{font-size:11px;letter-spacing:.14em;text-transform:uppercase;min-height:14px}
+.end-divider{height:1px;background:var(--dim);margin:14px 0}
+#end-levels-section{margin-bottom:2px}
+.end-section-label{font-size:9px;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--tdim);margin-bottom:10px;text-align:center}
+#end-level-cards{display:flex;flex-direction:column;gap:7px}
+.end-lcard{display:flex;align-items:center;gap:12px;padding:10px 14px;
+  border-radius:9px;border:1px solid var(--tile-b);background:var(--tile);
+  cursor:pointer;transition:border-color .12s,background .12s;
+  position:relative}
+.end-lcard[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.end-lcard:hover:not(.locked){border-color:var(--muted);
+  background:color-mix(in srgb,var(--tile-b) 60%,transparent)}
+.end-lcard.is-current{border-color:var(--accent);
+  background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.end-lcard.locked{opacity:.38;cursor:not-allowed}
+.elc-num{font-family:'Bebas Neue',sans-serif;font-size:28px;line-height:1;
+  letter-spacing:.06em;min-width:22px;text-align:center;flex-shrink:0}
+.elc-body{flex:1;min-width:0}
+.elc-name{font-size:11px;font-weight:500;letter-spacing:.1em;margin-bottom:2px}
+.elc-desc{font-size:9px;color:var(--tdim);letter-spacing:.1em}
+.elc-right{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex-shrink:0}
+.elc-best{font-size:10px;letter-spacing:.08em}
+.elc-tag{font-size:8px;letter-spacing:.12em;text-transform:uppercase;padding:2px 6px;
+  border-radius:3px;white-space:nowrap}
+.tag-current{background:var(--accent);color:#0a0a0b}
+.tag-next{background:var(--dim);color:var(--muted);border:1px solid var(--tile-b)}
+.tag-locked{background:var(--dim);color:var(--tdim);font-size:8px}
+#end-save{display:flex;flex-direction:column;gap:8px}
+#end-server-status{font-size:9px;letter-spacing:.14em;text-transform:uppercase;
+  text-align:center;min-height:13px}
+#end-save-row{display:flex;gap:8px}
+#end-name-input{flex:1;background:var(--tile);border:1px solid var(--tile-b);
+  border-radius:7px;padding:9px 12px;font-size:13px;font-family:'DM Mono',monospace;
+  color:var(--text);outline:none;transition:border-color .15s}
+#end-name-input:focus{border-color:var(--accent)}
+#end-name-input:disabled{opacity:.4}
+#end-save-btn{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.14em;
+  text-transform:uppercase;background:var(--accent);color:#0a0a0b;border:none;
+  border-radius:7px;padding:9px 14px;cursor:pointer;font-weight:500;
+  white-space:nowrap;transition:opacity .15s,background .15s,color .15s}
+#end-save-btn:hover:not(:disabled){opacity:.88}
+#end-save-btn:disabled{opacity:.35;cursor:not-allowed}
+
+#end-rank-msg{font-size:10px;text-align:center;color:var(--accent);
+  min-height:14px;letter-spacing:.1em}
+
+/* ── Level picker ───────────────────────────────────────────────── */
+.level-btn{background:var(--tile);border:1px solid var(--tile-b);
+  border-radius:8px;padding:10px 14px;cursor:pointer;
+  transition:border-color .1s,background .1s;text-align:left}
+.level-btn.locked-lv{opacity:.4;cursor:not-allowed}
+.level-btn:not(.locked-lv):hover,.level-btn.sel{
+  border-color:var(--accent);
+  background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.lname{font-size:12px;font-weight:500;letter-spacing:.08em;margin-bottom:3px}
+.ldesc{font-size:10px;color:var(--tdim);letter-spacing:.1em}
+.lmods{display:flex;gap:4px;margin-top:5px;flex-wrap:wrap}
+.mod-pill{font-size:9px;letter-spacing:.08em;text-transform:uppercase;
+  padding:2px 6px;border-radius:3px;background:var(--dim);color:var(--tdim)}
+.lbest{font-size:10px;color:var(--accent);margin-top:4px}
+.lunlock{font-size:9px;color:var(--tdim);margin-top:3px;letter-spacing:.1em}
+
+/* ── Scoreboard ─────────────────────────────────────────────────── */
+.board-tabs{display:flex;gap:5px;flex-wrap:wrap}
+.tab{flex:1;min-width:34px;padding:5px 3px;font-size:10px;letter-spacing:.1em;
+  text-transform:uppercase;text-align:center;background:var(--dim);
+  border:1px solid transparent;border-radius:5px;cursor:pointer;
+  color:var(--tdim);transition:all .1s}
+.tab.active{background:var(--tile-b);border-color:var(--tile-b);color:var(--text)}
+.board-table{width:100%;border-collapse:collapse;font-size:11px}
+.board-table th{font-size:9px;letter-spacing:.18em;text-transform:uppercase;
+  color:var(--tdim);padding:4px 6px;text-align:left;border-bottom:1px solid var(--dim)}
+.board-table td{padding:6px 6px;border-bottom:1px solid var(--dim);color:var(--text)}
+.board-table tr:last-child td{border-bottom:none}
+.board-table .you{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.r1{color:var(--gold)}.r2{color:var(--silver)}.r3{color:var(--bronze)}
+.empty-msg{font-size:11px;color:var(--tdim);text-align:center;padding:18px 0}
+#daily-countdown{font-size:9px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--tdim);text-align:center;margin-top:-6px}
+
+/* ── Settings ───────────────────────────────────────────────────── */
+.setting-row{display:flex;align-items:center;justify-content:space-between;
+  padding:8px 0;border-bottom:1px solid var(--dim)}
+.setting-row:last-child{border-bottom:none}
+.setting-label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--text)}
+.setting-sub{font-size:9px;color:var(--tdim);letter-spacing:.1em;margin-top:1px}
+.toggle-wrap{position:relative;width:34px;height:20px;cursor:pointer;flex-shrink:0}
+.toggle-wrap input{position:absolute;opacity:0;width:100%;height:100%;cursor:pointer;margin:0}
+.toggle-track{position:absolute;inset:0;background:var(--dim);border-radius:10px;
+  transition:background .2s}
+.toggle-thumb{position:absolute;top:3px;left:3px;width:14px;height:14px;
+  background:var(--tdim);border-radius:7px;transition:transform .2s,background .2s}
+.toggle-wrap:has(input:checked) .toggle-track{background:var(--accent)}
+.toggle-wrap:has(input:checked) .toggle-thumb{transform:translateX(14px);background:#0a0a0b}
+.theme-row{display:flex;gap:6px;flex-wrap:wrap}
+.theme-swatch{width:30px;height:30px;border-radius:5px;cursor:pointer;
+  border:2px solid transparent;transition:border-color .1s;display:flex;
+  align-items:center;justify-content:center;font-size:11px}
+.theme-swatch.active{border-color:var(--accent)}
+.hotkey-grid{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;
+  font-size:10px;letter-spacing:.1em;margin-top:4px}
+.hk-key{color:var(--accent);font-weight:500;white-space:nowrap}
+.hk-action{color:var(--tdim)}
+/* Volume slider */
+#vol-row{display:flex;align-items:center;gap:8px;width:100%}
+#vol-slider{-webkit-appearance:none;appearance:none;flex:1;height:3px;
+  background:var(--dim);border-radius:2px;outline:none;cursor:pointer}
+#vol-slider::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;
+  border-radius:7px;background:var(--accent);cursor:pointer}
+#vol-slider::-moz-range-thumb{width:14px;height:14px;border-radius:7px;
+  background:var(--accent);border:none;cursor:pointer}
+#vol-test-btn{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:.1em;
+  text-transform:uppercase;background:var(--dim);border:1px solid var(--tile-b);
+  border-radius:5px;padding:5px 8px;cursor:pointer;color:var(--tdim);
+  transition:color .1s,border-color .1s;white-space:nowrap;flex-shrink:0}
+#vol-test-btn:hover{color:var(--text);border-color:var(--muted)}
+/* Medal animation */
+@keyframes medal-pop{0%{transform:scale(0) rotate(-15deg);opacity:0}
+  60%{transform:scale(1.18) rotate(3deg);opacity:1}
+  80%{transform:scale(.94) rotate(-1deg)}100%{transform:scale(1) rotate(0);opacity:1}}
+
+/* ── Stats ──────────────────────────────────────────────────────── */
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat-card{background:var(--tile);border:1px solid var(--tile-b);
+  border-radius:8px;padding:10px 12px}
+.stat-val{font-family:'Bebas Neue',sans-serif;font-size:28px;
+  color:var(--accent);line-height:1;letter-spacing:.06em}
+.stat-label{font-size:9px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--tdim);margin-top:2px}
+
+/* ── Achievements ───────────────────────────────────────────────── */
+.ach-list{display:flex;flex-direction:column;gap:7px}
+.ach-item{display:flex;align-items:center;gap:12px;padding:9px 12px;
+  background:var(--tile);border:1px solid var(--tile-b);border-radius:8px;
+  opacity:.35;transition:opacity .2s}
+.ach-item.unlocked{opacity:1;
+  border-color:color-mix(in srgb,var(--accent) 35%,transparent)}
+.ach-icon{font-size:18px;width:24px;text-align:center;flex-shrink:0}
+.ach-name{font-size:11px;font-weight:500;letter-spacing:.08em;color:var(--text)}
+.ach-desc{font-size:9px;letter-spacing:.1em;color:var(--tdim);margin-top:2px}
+@keyframes toast-in{0%{transform:translateY(16px);opacity:0}
+  100%{transform:translateY(0);opacity:1}}
+@keyframes toast-out{0%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}
+#ach-toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:400;
+  background:var(--surface);border:1px solid var(--accent);border-radius:10px;
+  padding:9px 16px;display:flex;align-items:center;gap:10px;pointer-events:none;
+  opacity:0;white-space:nowrap}
+#ach-toast.show{animation:toast-in .3s ease-out forwards}
+#ach-toast.hide{animation:toast-out .4s ease-in forwards}
+
+/* ── Perfect ────────────────────────────────────────────────────── */
+@keyframes pfin{0%{opacity:0;transform:scale(.93)}100%{opacity:1;transform:scale(1)}}
+#perfect-overlay .panel{text-align:center;gap:10px;animation:pfin .3s ease-out}
+#perfect-title{font-family:'Bebas Neue',sans-serif;font-size:80px;
+  color:var(--perfect);text-shadow:0 0 40px rgba(100,224,240,.3);
+  letter-spacing:.1em;line-height:1}
+
+/* ── Confetti ───────────────────────────────────────────────────── */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:300;
+  width:100%;height:100%}
+
+/* ── Daily reset timer ──────────────────────────────────────────── */
+#daily-reset{font-size:9px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--tdim);text-align:center;min-height:12px;margin-bottom:6px}
+#daily-reset.active{color:var(--accent)}
+
+/* ── Best on HUD ─────────────────────────────────────────────────── */
+#hud-best{color:var(--accent)}
+#hud-best-wrap{transition:opacity .3s}
+
+/* ── Last-exit warning pulse on player cell ──────────────────────── */
+@keyframes last-exit-pulse{
+  0%,100%{box-shadow:0 0 18px var(--pg),0 0 4px rgba(212,240,100,.3)}
+  50%{box-shadow:0 0 28px rgba(255,82,82,.7),0 0 10px rgba(255,82,82,.4)}}
+.cell.player.one-exit{animation:last-exit-pulse .7s ease-in-out infinite}
+
+/* ── New best animation on score number ──────────────────────────── */
+@keyframes new-best-glow{
+  0%  {text-shadow:0 0 0px transparent}
+  30% {text-shadow:0 0 24px var(--accent),0 0 48px color-mix(in srgb,var(--accent) 40%,transparent)}
+  100%{text-shadow:0 0 0px transparent}}
+#score-num.new-best{animation:new-best-glow 1.2s ease-out forwards}
+
+/* ── Leaderboard: player row glow ────────────────────────────────── */
+.board-table .you td{
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 30%,transparent)}
+.board-table .you td:first-child::before{content:'▶ ';color:var(--accent);font-size:8px}
+
+/* ── Hold-to-repeat D-pad hint ───────────────────────────────────── */
+#dpad-hint{font-size:8px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--tdim);text-align:center;margin-top:3px;opacity:.6}
+
+/* ── End screen play-again button ────────────────────────────────── */
+#end-play-again{width:100%;font-family:'DM Mono',monospace;font-size:12px;
+  letter-spacing:.16em;text-transform:uppercase;background:var(--accent);
+  color:#0a0a0b;border:none;border-radius:9px;padding:12px;cursor:pointer;
+  font-weight:500;transition:opacity .15s;margin-bottom:10px}
+#end-play-again:hover{opacity:.88}
+
+/* ── Responsive ─────────────────────────────────────────────────── */
+@media(max-width:400px){:root{--cell:42px;--gap:4px}
+  #title{font-size:34px}#score-num{font-size:62px}}
+@media(max-height:700px){#score-num{font-size:58px}
+  #hud,#status{margin-bottom:6px}#controls{margin-top:6px}#bottom{margin-top:6px}}
+@media(max-height:620px){#dpad{display:none}}
+</style>
+</head>
+<body>
+<canvas id="confetti"></canvas>
+<div id="vignette"></div>
+<div id="app">
+  <div id="header">
+    <div style="display:flex;align-items:center">
+      <div id="title">TRACE</div>
+      <div id="daily-dot" title="Daily challenge active"></div>
+    </div>
+    <div id="level-badge" tabindex="0" role="button" aria-label="Change level">LVL 2 · 6x6</div>
+  </div>
+
+  <div id="score-wrap">
+    <div id="score-num" aria-label="Score">0</div>
+    <div id="score-pct">%</div>
+  </div>
+
+  <div id="hud" aria-hidden="true">
+    <span><span class="hud-val" id="hud-tiles">1</span>/<span id="hud-total">36</span></span>
+    <span>·</span>
+    <span>moves <span class="hud-val" id="hud-moves">0</span></span>
+    <span>·</span>
+    <span>exits <span class="hud-val" id="hud-exits">4</span></span>
+    <span id="hud-tsep" style="display:none">·</span>
+    <span id="timer-display" style="display:none" role="timer"></span>
+    <span id="hud-best-wrap" style="display:none">·&nbsp;<span id="hud-best"></span></span>
+  </div>
+
+  <div id="daily-reset" aria-live="polite"></div>
+  <div id="status" aria-live="polite" aria-atomic="true">move before you're surrounded</div>
+  <div id="grid" role="grid" aria-label="Game grid"></div>
+
+  <div id="controls">
+    <div id="dpad" role="group" aria-label="Directional controls">
+      <div class="drow">
+        <button class="cbtn" id="btn-up" aria-label="Move up">&#x2191;</button>
+      </div>
+      <div class="drow">
+        <button class="cbtn" id="btn-left" aria-label="Move left">&#x2190;</button>
+        <button class="cbtn" id="btn-down" aria-label="Move down">&#x2193;</button>
+        <button class="cbtn" id="btn-right" aria-label="Move right">&#x2192;</button>
+      </div>
+    </div>
+    <div id="undo-col">
+      <button id="undo-btn" aria-label="Undo move (U or Z)">&#x21A9;</button>
+      <div id="undo-count" aria-live="polite">x3</div>
+    </div>
+  </div>
+  <div id="dpad-hint">hold to move fast</div>
+
+  <div id="bottom">
+    <button class="txt-btn" id="restart-btn">&#x21BA; restart · R</button>
+    <button class="txt-btn" id="board-btn">scores</button>
+    <button class="txt-btn" id="daily-btn" title="Daily Challenge">daily <span id="daily-btn-date" style="opacity:.55"></span></button>
+    <button class="txt-btn" id="levels-btn">level</button>
+    <button class="txt-btn" id="settings-btn">&#x2699; settings</button>
+  </div>
+</div>
+
+<!-- Tutorial (first run) -->
+<div class="overlay" id="tutorial-overlay" role="dialog" aria-modal="true" aria-label="How to play">
+  <div class="panel">
+    <div class="panel-title" style="color:var(--accent);font-size:48px">TRACE</div>
+    <div class="tut-tagline">cover every tile before you're trapped</div>
+    <div class="tut-steps">
+      <div class="tut-step">
+        <div class="tut-icon">&#x2192;</div>
+        <div>arrow keys, WASD, or swipe to move</div>
+      </div>
+      <div class="tut-step">
+        <div class="tut-icon">&#x25FC;</div>
+        <div>tiles vanish the moment you leave them</div>
+      </div>
+      <div class="tut-step">
+        <div class="tut-icon">&#x21A9;</div>
+        <div>use undo (U / Z) if you paint yourself into a corner</div>
+      </div>
+      <div class="tut-step">
+        <div class="tut-icon">&#x2736;</div>
+        <div>100% coverage is a perfect run — it's possible</div>
+      </div>
+    </div>
+    <button class="tut-start" id="tut-start">let's go &#x2192;</button>
+  </div>
+</div>
+
+<!-- End Screen -->
+<div class="overlay" id="end-screen" role="dialog" aria-modal="true" aria-label="Game over">
+  <div class="panel">
+    <div id="end-header">
+      <div id="end-score-big" aria-live="assertive">0%</div>
+      <div id="end-score-sub">
+        <span id="end-tiles-val">&#x2014;</span> tiles &nbsp;&#xB7;&nbsp;
+        <span id="end-moves-val">&#x2014;</span> moves
+      </div>
+      <div id="end-msg"></div>
+    </div>
+    <div class="end-divider"></div>
+    <button id="end-play-again">&#x21BA; play again</button>
+    <div id="end-levels-section">
+      <div class="end-section-label">or choose a level</div>
+      <div id="end-level-cards" role="list"></div>
+    </div>
+    <div class="end-divider"></div>
+    <div id="end-save">
+      <div id="end-server-status"></div>
+      <div id="end-save-row">
+        <input type="text" id="end-name-input"
+          placeholder="your name to save score"
+          maxlength="18" autocomplete="off" spellcheck="false"
+          aria-label="Your name for the scoreboard">
+        <button id="end-save-btn" aria-label="Save score to leaderboard">save</button>
+      </div>
+
+      <div id="end-rank-msg" aria-live="polite"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Level Picker -->
+<div class="overlay" id="level-overlay" role="dialog" aria-modal="true" aria-label="Select level">
+  <div class="panel">
+    <div class="panel-title">SELECT LEVEL</div>
+    <div id="level-list" style="display:flex;flex-direction:column;gap:6px" role="list"></div>
+    <button class="txt-btn close-btn" id="close-levels">close · esc</button>
+  </div>
+</div>
+
+<!-- Scoreboard -->
+<div class="overlay" id="board-overlay" role="dialog" aria-modal="true" aria-label="Scoreboard">
+  <div class="panel">
+    <div class="panel-title">SCOREBOARD</div>
+    <div id="daily-countdown" aria-live="polite"></div>
+    <div class="board-tabs" role="tablist" id="board-tabs"></div>
+    <table class="board-table" aria-label="Top scores">
+      <thead><tr>
+        <th scope="col">#</th>
+        <th scope="col">name</th>
+        <th scope="col">cover</th>
+        <th scope="col">moves</th>
+      </tr></thead>
+      <tbody id="board-body"></tbody>
+    </table>
+    <button class="txt-btn close-btn" id="close-board">close · esc</button>
+  </div>
+</div>
+
+<!-- Settings -->
+<div class="overlay" id="settings-overlay" role="dialog" aria-modal="true" aria-label="Settings">
+  <div class="panel">
+    <div class="panel-title">SETTINGS</div>
+    <div class="setting-row">
+      <div><div class="setting-label">Theme</div></div>
+      <div class="theme-row" role="group" aria-label="Color theme">
+        <div class="theme-swatch" data-t="dark"
+          style="background:#1a1a1f;color:#666" title="Dark" tabindex="0" role="button">&#x25FC;</div>
+        <div class="theme-swatch" data-t="retro"
+          style="background:#001900;color:#00ff41" title="Retro terminal" tabindex="0" role="button">&#x2588;</div>
+        <div class="theme-swatch" data-t="neon"
+          style="background:#160030;color:#ff00ff" title="Neon" tabindex="0" role="button">&#x25C8;</div>
+        <div class="theme-swatch" data-t="hc"
+          style="background:#000;color:#fff;border:2px solid #444" title="High contrast" tabindex="0" role="button">&#x25A0;</div>
+      </div>
+    </div>
+    <div class="setting-row" style="flex-direction:column;align-items:flex-start;gap:8px">
+      <div style="display:flex;align-items:center;justify-content:space-between;width:100%">
+        <div><div class="setting-label">Sound</div><div class="setting-sub">web audio effects</div></div>
+        <label class="toggle-wrap" aria-label="Sound effects">
+          <input type="checkbox" id="sound-toggle">
+          <div class="toggle-track"></div><div class="toggle-thumb"></div>
+        </label>
+      </div>
+      <div id="vol-row">
+        <input type="range" id="vol-slider" min="0" max="100" value="70"
+          aria-label="Volume" title="Volume">
+        <button id="vol-test-btn" aria-label="Test sound">test &#x266A;</button>
+      </div>
+    </div>
+    <div class="setting-row">
+      <div><div class="setting-label">Haptics</div><div class="setting-sub">vibration on mobile</div></div>
+      <label class="toggle-wrap" aria-label="Haptic feedback">
+        <input type="checkbox" id="haptic-toggle" checked>
+        <div class="toggle-track"></div><div class="toggle-thumb"></div>
+      </label>
+    </div>
+    <div class="setting-row">
+      <div><div class="setting-label">Hints</div><div class="setting-sub">exit count on each tile</div></div>
+      <label class="toggle-wrap" aria-label="Show hints">
+        <input type="checkbox" id="hints-toggle">
+        <div class="toggle-track"></div><div class="toggle-thumb"></div>
+      </label>
+    </div>
+    <div class="setting-row" style="flex-direction:column;align-items:flex-start;gap:8px">
+      <div class="setting-label">Keyboard shortcuts</div>
+      <div class="hotkey-grid">
+        <span class="hk-key">&#x2190; &#x2192; &#x2191; &#x2193;</span><span class="hk-action">move</span>
+        <span class="hk-key">W A S D</span><span class="hk-action">move</span>
+        <span class="hk-key">U &nbsp; Z</span><span class="hk-action">undo</span>
+        <span class="hk-key">R</span><span class="hk-action">restart</span>
+        <span class="hk-key">Esc</span><span class="hk-action">close any panel</span>
+      </div>
+    </div>
+    <button class="txt-btn" id="stats-btn" style="align-self:stretch;text-align:center">view stats</button>
+    <button class="txt-btn" id="ach-btn" style="align-self:stretch;text-align:center">achievements</button>
+    <button class="txt-btn close-btn" id="close-settings">close · esc</button>
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="overlay" id="stats-overlay" role="dialog" aria-modal="true" aria-label="Statistics">
+  <div class="panel">
+    <div class="panel-title">STATS</div>
+    <div class="stat-grid" id="stat-grid"></div>
+    <div>
+      <div style="font-size:9px;letter-spacing:.18em;text-transform:uppercase;
+        color:var(--tdim);margin-bottom:8px">best per level</div>
+      <div id="level-bests" style="display:flex;flex-direction:column;gap:6px"></div>
+    </div>
+    <button class="txt-btn close-btn" id="close-stats">close · esc</button>
+  </div>
+</div>
+
+<!-- Achievements -->
+<div class="overlay" id="ach-overlay" role="dialog" aria-modal="true" aria-label="Achievements">
+  <div class="panel">
+    <div class="panel-title">ACHIEVEMENTS</div>
+    <div class="ach-list" id="ach-list" role="list"></div>
+    <button class="txt-btn close-btn" id="close-ach">close · esc</button>
+  </div>
+</div>
+
+<!-- Perfect -->
+<div class="overlay" id="perfect-overlay" role="dialog" aria-modal="true" aria-label="Perfect run">
+  <div class="panel" style="text-align:center;gap:10px">
+    <div id="perfect-title">PERFECT</div>
+    <div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--tdim)">
+      100% coverage
+    </div>
+    <button class="txt-btn" id="perfect-continue" style="align-self:center">continue &#x2192;</button>
+  </div>
+</div>
+
+<!-- Medal overlay (first 90% / 100% per level) -->
+<div class="overlay" id="medal-overlay" role="dialog" aria-modal="true" aria-label="Medal earned">
+  <div class="panel" style="text-align:center;gap:12px;max-width:300px">
+    <div id="medal-icon" style="font-size:72px;animation:medal-pop .55s cubic-bezier(.175,.885,.32,1.275) forwards" aria-hidden="true">&#x1F947;</div>
+    <div id="medal-title" style="font-family:'Bebas Neue',sans-serif;font-size:32px;letter-spacing:.1em;color:var(--accent)">GOLD MEDAL</div>
+    <div id="medal-sub" style="font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--tdim)">first perfect</div>
+    <button class="txt-btn" id="medal-close" style="align-self:center">nice &#x2192;</button>
+  </div>
+</div>
+
+<!-- Achievement toast -->
+<div id="ach-toast" role="status" aria-live="polite">
+  <div id="toast-icon" style="font-size:18px"></div>
+  <div>
+    <div id="toast-name" style="font-size:11px;font-weight:500;color:var(--accent);letter-spacing:.08em"></div>
+    <div style="font-size:9px;color:var(--tdim);letter-spacing:.1em;margin-top:1px">achievement unlocked</div>
+  </div>
+</div>
+
+<script>
+// ── Storage ────────────────────────────────────────────────────────
+// Centralized keys + typed defaults
+const STORE = {
+  name:    'trace_name',
+  bests:   'trace_bests',
+  stats:   'trace_stats',
+  ach:     'trace_ach',
+  medals:  'trace_medals',
+  theme:   'trace_theme',
+  sound:   'trace_sound',
+  volume:  'trace_volume',
+  hints:   'trace_hints',
+  haptics: 'trace_haptics',
+  firstRun:'trace_first',
+  scoreCache: 'trace_score_cache',
+};
+
+const ls = {
+  get(k, def) {
+    try { const v = localStorage.getItem(k); return v === null ? def : JSON.parse(v); }
+    catch { return def; }
+  },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+
+function getPref(k)    { return ls.get(STORE[k], PREF_DEFAULTS[k]); }
+function setPref(k, v) { ls.set(STORE[k], v); }
+
+const PREF_DEFAULTS = { sound: true, volume: 70, hints: false, haptics: true };
+
+const loadBests   = () => ls.get(STORE.bests, {});
+const saveBests   = v  => ls.set(STORE.bests, v);
+const loadStats   = () => ls.get(STORE.stats, { games: 0, perfects: 0, high90s: 0, totalPct: 0 });
+const saveStats   = v  => ls.set(STORE.stats, v);
+const loadAch     = () => ls.get(STORE.ach, []);
+const saveAch     = v  => ls.set(STORE.ach, v);
+const loadMedals  = () => ls.get(STORE.medals, {});
+const saveMedals  = v  => ls.set(STORE.medals, v);
+const loadSCache  = () => ls.get(STORE.scoreCache, {});
+const saveSCache  = v  => ls.set(STORE.scoreCache, v);
+
+// ── Game Config ────────────────────────────────────────────────────
+const LEVELS = [
+  { id:1, name:'ROOKIE',   cols:4, rows:4, startMode:'center', obsRatio:0,    undos:5, timer:0,
+    color:'#7eb85a', desc:'4x4 · easy start',       mods:['5 undos'] },
+  { id:2, name:'STANDARD', cols:6, rows:6, startMode:'center', obsRatio:0,    undos:3, timer:0,
+    color:'#d4f064', desc:'6x6 · classic',           mods:['3 undos'] },
+  { id:3, name:'EXPERT',   cols:6, rows:6, startMode:'random', obsRatio:.12,  undos:2, timer:0,
+    color:'#f5c842', desc:'6x6 · obstacles',         mods:['obstacles','random start','2 undos'] },
+  { id:4, name:'NIGHTMARE',cols:7, rows:7, startMode:'random', obsRatio:.15,  undos:1, timer:0,
+    color:'#ff8c42', desc:'7x7 · one chance',        mods:['obstacles','1 undo'],
+    unlockReq: 'reach 50% on Expert' },
+  { id:5, name:'ABYSS',    cols:8, rows:8, startMode:'edge',   obsRatio:.18,  undos:0, timer:90,
+    color:'#ff5252', desc:'8x8 · timed · no undo',  mods:['obstacles','edge','90s timer','no undo'],
+    unlockReq: 'reach 50% on Nightmare' },
+];
+
+const DAILY_CFG = {
+  id:'daily', name:'DAILY', cols:6, rows:6,
+  startMode:'random', obsRatio:.10, undos:1, timer:0, color:'#64e0f0',
+};
+
+function isLevelUnlocked(lv) {
+  if (lv.id <= 3) return true;
+  const bests = loadBests();
+  if (lv.id === 4) return (bests['3'] || 0) >= 50;
+  if (lv.id === 5) return (bests['4'] || 0) >= 50;
+  return true;
+}
+
+// ── Achievements ───────────────────────────────────────────────────
+const ACHIEVEMENTS = [
+  { id:'first_perfect', icon:'&#x25C8;', name:'Perfectionist',  desc:'100% coverage on any level' },
+  { id:'no_undo',       icon:'&#x2B21;', name:'No Safety Net',  desc:'Finish a game without using undo' },
+  { id:'speed_15',      icon:'&#x25C7;', name:'Speed Demon',    desc:'Finish Standard+ in under 15 moves' },
+  { id:'veteran',       icon:'&#x25C9;', name:'Veteran',        desc:'Play 25 games total' },
+  { id:'high_roller',   icon:'&#x25C6;', name:'High Roller',    desc:'90%+ coverage 5 times' },
+  { id:'abyss_done',    icon:'&#x25B2;', name:'Abyss Survivor', desc:'Complete Level 5 with any coverage' },
+  { id:'daily_done',    icon:'&#x25D1;', name:'Daily Player',   desc:'Complete a daily challenge' },
+  { id:'completionist', icon:'&#x2605;', name:'Completionist',  desc:'100% coverage on all 5 levels' },
+];
+
+// ── State ──────────────────────────────────────────────────────────
+let curLevel  = LEVELS[1];
+let isDaily   = false;
+let px, py;
+let visited;     // Set of visited tile keys
+let obstacles;   // Set of obstacle tile keys
+let undoStack;   // Array of { fromPx, fromPy, addedKey, moveCount }
+let undosLeft;
+let moveCount;
+let over;
+let prevKey;     // key of tile just left (for crumble animation)
+let timerLeft, timerInterval;
+let savedName     = ls.get(STORE.name, '');
+let pendingScore  = null;
+let scoreSaved    = false;
+let boardTab      = 2;
+let cellEls       = [];  // cached DOM cell array — avoids per-frame querySelector
+
+// ── Seeded RNG (mulberry32) ────────────────────────────────────────
+function mkRng(seed) {
+  seed = seed | 0;
+  return () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ── Audio ──────────────────────────────────────────────────────────
+let actx = null;
+function getACtx() {
+  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  return actx;
+}
+function masterVol() { return getPref('volume') / 100; }
+
+// Soft piano-style tone: quick attack, gentle exponential decay, no harsh oscillator types
+function softTone(freq, dur, vol = 0.18, detune = 0) {
+  if (!getPref('sound')) return;
+  try {
+    const ctx = getACtx();
+    if (ctx.state === 'suspended') ctx.resume();
+    const t   = ctx.currentTime;
+    const mv  = Math.max(0.001, vol * masterVol());
+    const osc = ctx.createOscillator();
+    const g   = ctx.createGain();
+    // Slight triangle blend via two detuned sines for warmth
+    osc.type            = 'sine';
+    osc.frequency.value = freq;
+    osc.detune.value    = detune;
+    // ADSR: near-instant attack, hold briefly, then smooth exponential release
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(mv, t + 0.008);   // 8ms attack
+    g.gain.setValueAtTime(mv, t + 0.012);             // tiny hold
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + dur);
+  } catch(e) {}
+}
+
+// Two-oscillator chord for richness without harshness
+function softChord(freqs, dur, vol = 0.13, stagger = 0) {
+  freqs.forEach((f, i) => setTimeout(() => softTone(f, dur, vol), i * stagger));
+}
+
+// Subtle filtered noise burst — much softer than raw noise
+function softRustle(dur, vol = 0.06) {
+  if (!getPref('sound')) return;
+  try {
+    const ctx = getACtx();
+    if (ctx.state === 'suspended') ctx.resume();
+    const t   = ctx.currentTime;
+    const mv  = Math.max(0.001, vol * masterVol());
+    const sr  = ctx.sampleRate;
+    const len = Math.ceil(sr * dur);
+    const buf = ctx.createBuffer(1, len, sr);
+    const d   = buf.getChannelData(0);
+    // Bandpass-filtered noise feels like a soft papery rustle
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+    const src  = ctx.createBufferSource();
+    const bpf  = ctx.createBiquadFilter();
+    const g    = ctx.createGain();
+    bpf.type            = 'bandpass';
+    bpf.frequency.value = 1800;
+    bpf.Q.value         = 0.8;
+    src.buffer = buf;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(mv, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(bpf); bpf.connect(g); g.connect(ctx.destination);
+    src.start(t);
+  } catch(e) {}
+}
+
+// ── Sound events ────────────────────────────────────────────────────
+// Move: soft marimba-like pluck — warm, short, musical
+const sndMove = () => {
+  softTone(523.25, 0.18, 0.14);          // C5
+  softTone(523.25 * 1.5, 0.10, 0.04, 5); // slight shimmer
+};
+
+// Crumble: papery rustle, barely there
+const sndCrumble = () => softRustle(0.12, 0.07);
+
+// Undo: gentle descending two-note
+const sndUndo = () => {
+  softTone(440, 0.22, 0.13);
+  setTimeout(() => softTone(349.23, 0.28, 0.11), 55); // A4 → F4
+};
+
+// Death: low soft thud + fading chord — somber, not harsh
+const sndDeath = () => {
+  softTone(130.81, 0.6, 0.18); // C3 bass
+  setTimeout(() => softTone(196, 0.45, 0.08), 30);   // G3
+  setTimeout(() => softRustle(0.18, 0.05), 20);
+};
+
+// Perfect: ascending pentatonic cascade — bright and satisfying
+const sndPerfect = () => {
+  const notes = [523.25, 659.26, 783.99, 1046.5, 1318.51]; // C5 E5 G5 C6 E6
+  notes.forEach((f, i) => setTimeout(() => softTone(f, 0.7, 0.15), i * 90));
+};
+
+document.addEventListener('visibilitychange', () => {
+  if (!actx) return;
+  document.hidden ? actx.suspend() : actx.resume();
+});
+
+// ── Theme ──────────────────────────────────────────────────────────
+function applyTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  setPref('theme', t);
+  document.querySelectorAll('.theme-swatch').forEach(s =>
+    s.classList.toggle('active', s.dataset.t === t));
+}
+
+// ── Grid Helpers ───────────────────────────────────────────────────
+const cfg  = () => isDaily ? DAILY_CFG : curLevel;
+const key  = (x, y) => y * cfg().cols + x;
+const inB  = (x, y) => x >= 0 && x < cfg().cols && y >= 0 && y < cfg().rows;
+const DIRS = [[0,-1],[0,1],[-1,0],[1,0]];
+
+function exits(x, y) {
+  return DIRS.filter(([dx, dy]) => {
+    const nx = x + dx, ny = y + dy;
+    return inB(nx, ny) && !visited.has(key(nx, ny)) && !obstacles.has(key(nx, ny));
+  }).length;
+}
+function canMove() { return exits(px, py) > 0; }
+
+// ── Grid DOM ───────────────────────────────────────────────────────
+function applyGridSize() {
+  const c = cfg();
+  const maxW = Math.min(window.innerWidth - 32, 440);
+  const maxH = window.innerHeight * 0.42;
+  const cs = Math.max(28, Math.min(52,
+    Math.floor((maxW - (c.cols - 1) * 5) / c.cols),
+    Math.floor((maxH - (c.rows - 1) * 5) / c.rows)
+  ));
+  document.documentElement.style.setProperty('--cell', cs + 'px');
+  const g = document.getElementById('grid');
+  g.style.gridTemplateColumns = `repeat(${c.cols}, ${cs}px)`;
+  g.style.gridTemplateRows    = `repeat(${c.rows}, ${cs}px)`;
+}
+
+function ensureGrid() {
+  const g = document.getElementById('grid');
+  const c = cfg();
+  const needed = c.cols * c.rows;
+  while (g.children.length < needed) {
+    const d = document.createElement('div');
+    d.className = 'cell';
+    const h = document.createElement('span');
+    h.className = 'hint'; h.setAttribute('aria-hidden', 'true');
+    d.appendChild(h);
+    g.appendChild(d);
+  }
+  while (g.children.length > needed) g.removeChild(g.lastChild);
+  // Cache cell elements to avoid per-frame DOM queries
+  cellEls = Array.from(g.children);
+}
+
+function render() {
+  const c = cfg();
+  const hintsOn = getPref('hints');
+  for (let cy = 0; cy < c.rows; cy++) {
+    for (let cx = 0; cx < c.cols; cx++) {
+      const idx  = cy * c.cols + cx;
+      const k    = key(cx, cy);
+      const cell = cellEls[idx];
+      if (!cell) continue;
+      const isP    = cx === px && cy === py;
+      const isPrev = k === prevKey && !over;
+      const isOb   = obstacles.has(k);
+      const isVis  = visited.has(k);
+
+      if (isOb) {
+        if (cell.className !== 'cell obstacle') cell.className = 'cell obstacle';
+        continue;
+      }
+      if (isP) {
+        const isTrapped = over && exits(cx, cy) === 0;
+        const wantClass = isTrapped ? 'cell player trapped' : 'cell player';
+        if (cell.className !== wantClass) cell.className = wantClass;
+      } else if (isPrev && cell.className !== 'cell crumbling') {
+        cell.className = 'cell crumbling';
+        cell.addEventListener('animationend', () => {
+          if (cell.classList.contains('crumbling')) cell.className = 'cell trail';
+        }, { once: true });
+      } else if (!isPrev && isVis && cell.className !== 'cell trail') {
+        cell.className = 'cell trail';
+      } else if (!isPrev && !isVis && !isP && cell.className !== 'cell intact') {
+        cell.className = 'cell intact';
+      }
+
+      const hint = cell.firstChild;
+      if (hint && !isOb && !isVis && !isP) {
+        const e = exits(cx, cy);
+        hint.textContent = String(e);
+        cell.setAttribute('data-exits', e);
+      } else if (hint) {
+        hint.textContent = '';
+        cell.removeAttribute('data-exits');
+      }
+    }
+  }
+
+  const c2    = cfg();
+  const total = c2.cols * c2.rows - obstacles.size;
+  const pct   = Math.round(visited.size / total * 100);
+  const sn    = document.getElementById('score-num');
+  const old   = parseInt(sn.textContent) || 0;
+  sn.textContent = pct;
+  if (pct !== old && !over) {
+    sn.classList.remove('score-pulse');
+    void sn.offsetWidth;
+    sn.classList.add('score-pulse');
+  }
+  document.getElementById('grid').classList.toggle('near-perfect', pct >= 85 && !over);
+  updateHUD();
+}
+
+function updateHUD() {
+  const c     = cfg();
+  const total = c.cols * c.rows - obstacles.size;
+  document.getElementById('hud-tiles').textContent  = visited.size;
+  document.getElementById('hud-total').textContent  = total;
+  document.getElementById('hud-moves').textContent  = moveCount;
+  const ex = over ? 0 : exits(px, py);
+  document.getElementById('hud-exits').textContent  = ex;
+  document.getElementById('undo-count').textContent = 'x' + undosLeft;
+  document.getElementById('undo-btn').disabled = undoStack.length === 0 || over || undosLeft <= 0;
+
+  // Best score on HUD
+  const bests   = loadBests();
+  const bk      = isDaily ? 'daily' : String(curLevel.id);
+  const best    = bests[bk];
+  const bestWrap = document.getElementById('hud-best-wrap');
+  if (best != null && !over) {
+    document.getElementById('hud-best').textContent = 'best ' + best + '%';
+    bestWrap.style.display = '';
+  } else {
+    bestWrap.style.display = 'none';
+  }
+
+  // 1-exit warning: pulse player cell red
+  if (!over && cellEls.length) {
+    const playerIdx = py * c.cols + px;
+    const playerCell = cellEls[playerIdx];
+    if (playerCell) playerCell.classList.toggle('one-exit', ex === 1);
+  }
+}
+
+function updateLevelBadge() {
+  const c = cfg();
+  const label = isDaily
+    ? `DAILY · ${c.cols}x${c.rows}`
+    : `LVL ${curLevel.id} · ${c.cols}x${c.rows}`;
+  document.getElementById('level-badge').textContent = label;
+  document.getElementById('daily-dot').classList.toggle('on', isDaily);
+}
+
+// ── Obstacles ──────────────────────────────────────────────────────
+function genObstacles(cols, rows, ratio, sx, sy, rng) {
+  const obs = new Set();
+  if (ratio <= 0) return obs;
+  const total   = cols * rows;
+  // Guard: never block more than 50% or leave fewer than 4 free tiles
+  const maxObs  = Math.min(Math.floor(total * 0.5), total - 4);
+  const count   = Math.min(Math.floor(total * ratio), maxObs);
+  let attempts  = 0;
+  while (obs.size < count && attempts < 3000) {
+    attempts++;
+    const x = Math.floor(rng() * cols);
+    const y = Math.floor(rng() * rows);
+    // Keep a 1-tile buffer around the start
+    if (Math.abs(x - sx) <= 1 && Math.abs(y - sy) <= 1) continue;
+    obs.add(y * cols + x);
+  }
+  return obs;
+}
+
+// ── Game Logic ─────────────────────────────────────────────────────
+function getStartPos(c, rng) {
+  if (c.startMode === 'center') return [Math.floor(c.cols / 2), Math.floor(c.rows / 2)];
+  if (c.startMode === 'edge') {
+    const edge = Math.floor(rng() * 4);
+    const x = edge === 0 ? 0 : edge === 1 ? c.cols - 1 : Math.floor(rng() * c.cols);
+    const y = edge === 2 ? 0 : edge === 3 ? c.rows - 1 : Math.floor(rng() * c.rows);
+    return [x, y];
+  }
+  return [Math.floor(rng() * c.cols), Math.floor(rng() * c.rows)];
+}
+
+function restart(newLv, rng, daily = false) {
+  if (newLv && !daily) curLevel = newLv;
+  isDaily = daily;
+  const c = cfg();
+  rng = rng || mkRng(Date.now());
+
+  const [sx, sy] = getStartPos(c, rng);
+  px = sx; py = sy;
+  visited   = new Set([key(sx, sy)]);
+  obstacles = genObstacles(c.cols, c.rows, c.obsRatio, sx, sy, rng);
+  undoStack  = [];
+  undosLeft  = c.undos;
+  moveCount  = 0;
+  over       = false;
+  prevKey    = null;
+  scoreSaved = false;
+  pendingScore = null;
+
+  document.getElementById('grid').classList.remove('shaking', 'near-perfect');
+  document.getElementById('score-num').style.color = 'var(--accent)';
+  document.getElementById('score-num').textContent = '0';
+  document.getElementById('status').textContent = "move before you're surrounded";
+  document.getElementById('status').style.color  = 'var(--tdim)';
+
+  closeAll();
+  clearTimer();
+  if (c.timer > 0) startTimer(c.timer);
+  updateLevelBadge();
+  applyGridSize();
+  ensureGrid();
+  render();
+}
+
+function move(dx, dy) {
+  if (over) return;
+  const nx = px + dx, ny = py + dy;
+  if (!inB(nx, ny) || visited.has(key(nx, ny)) || obstacles.has(key(nx, ny))) return;
+
+  // Diff-based undo snapshot — O(1) storage, not O(N)
+  const addedKey = key(nx, ny);
+  undoStack.push({ fromPx: px, fromPy: py, addedKey, moveCount });
+  if (undoStack.length > 5) undoStack.shift();
+
+  prevKey = key(px, py);
+  px = nx; py = ny;
+  visited.add(addedKey);
+  moveCount++;
+
+  sndMove();
+  sndCrumble();
+  if (navigator.vibrate && getPref('haptics')) navigator.vibrate(8);
+  if (!canMove()) endGame();
+  else render();
+}
+
+function undoMove() {
+  if (undoStack.length === 0 || over || undosLeft <= 0) return;
+  const { fromPx, fromPy, addedKey, moveCount: mc } = undoStack.pop();
+  visited.delete(addedKey);
+  px = fromPx; py = fromPy;
+  moveCount  = mc;
+  undosLeft--;
+  prevKey    = null;
+  sndUndo();
+  if (navigator.vibrate && getPref('haptics')) navigator.vibrate([20, 10, 20]);
+  render();
+}
+
+// ── Timer ──────────────────────────────────────────────────────────
+function startTimer(seconds) {
+  timerLeft = seconds;
+  const tel  = document.getElementById('timer-display');
+  const sep  = document.getElementById('hud-tsep');
+  tel.style.display = '';
+  sep.style.display = '';
+
+  function tick() {
+    timerLeft--;
+    const m = Math.floor(timerLeft / 60);
+    const s = timerLeft % 60;
+    tel.textContent = `${m}:${String(s).padStart(2, '0')}`;
+    tel.classList.toggle('urgent', timerLeft <= 10);
+    if (timerLeft <= 0) { clearTimer(); endGame(); }
+  }
+  tel.textContent = `${Math.floor(timerLeft / 60)}:${String(timerLeft % 60).padStart(2, '0')}`;
+  timerInterval = setInterval(tick, 1000);
+}
+
+function clearTimer() {
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+  document.getElementById('timer-display').style.display = 'none';
+  document.getElementById('hud-tsep').style.display = 'none';
+}
+
+// ── End Game ───────────────────────────────────────────────────────
+function endGame() {
+  over = true;
+  clearTimer();
+
+  const c     = cfg();
+  const total = c.cols * c.rows - obstacles.size;
+  const pct   = Math.round(visited.size / total * 100);
+
+  // Screen shake + red flash
+  const grid = document.getElementById('grid');
+  grid.classList.remove('shaking'); void grid.offsetWidth; grid.classList.add('shaking');
+  document.getElementById('vignette').classList.add('flash');
+  setTimeout(() => document.getElementById('vignette').classList.remove('flash'), 350);
+  sndDeath();
+  if (navigator.vibrate && getPref('haptics')) navigator.vibrate([80, 30, 80]);
+
+  // Score colour
+  const sn = document.getElementById('score-num');
+  if      (pct === 100) sn.style.color = 'var(--perfect)';
+  else if (pct >= 85)   sn.style.color = '#a8e86a';
+  else if (pct >= 65)   sn.style.color = 'var(--gold)';
+  else                  sn.style.color = 'var(--danger)';
+
+  document.getElementById('status').textContent =
+    pct === 100 ? 'perfect — press R' :
+    pct >= 85   ? `so close · ${pct}%` : `trapped · ${pct}%`;
+  document.getElementById('status').style.color =
+    pct >= 85 ? '#a8e86a' : pct >= 65 ? 'var(--gold)' : 'var(--danger)';
+
+  // Update best (only for non-daily levels)
+  const bests = loadBests();
+  const bk = isDaily ? 'daily' : String(curLevel.id);
+  const isNewBest = pct > 0 && (bests[bk] == null || pct > bests[bk]);
+  if (isNewBest) {
+    bests[bk] = pct;
+    saveBests(bests);
+    // Trigger glow on the live score number
+    const sn = document.getElementById('score-num');
+    sn.classList.remove('new-best');
+    void sn.offsetWidth;
+    sn.classList.add('new-best');
+  }
+
+  // Stats
+  const stats = loadStats();
+  stats.games    = (stats.games || 0) + 1;
+  stats.totalPct = (stats.totalPct || 0) + pct;
+  if (pct === 100) stats.perfects  = (stats.perfects || 0) + 1;
+  if (pct >= 90)   stats.high90s   = (stats.high90s || 0) + 1;
+  saveStats(stats);
+
+  checkAchievements({ pct, moves: moveCount, level: curLevel.id, daily: isDaily, stats });
+  if (!isDaily) checkMedals(pct, curLevel);
+
+  if (pct === 100) {
+    sndPerfect();
+    doConfetti();
+    setTimeout(() => showOverlay('perfect-overlay'), 500);
+  } else {
+    setTimeout(() => showEndScreen(pct), 500);
+  }
+
+  pendingScore = { pct, moves: moveCount, level: curLevel.id, isDaily };
+  render();
+}
+
+// ── End Screen ─────────────────────────────────────────────────────
+function showEndScreen(pct) {
+  const c     = cfg();
+  const total = c.cols * c.rows - obstacles.size;
+
+  const esb = document.getElementById('end-score-big');
+  esb.textContent  = pct + '%';
+  esb.style.color  = pct >= 85 ? '#a8e86a' : pct >= 65 ? 'var(--gold)' : 'var(--danger)';
+
+  document.getElementById('end-tiles-val').textContent = visited.size + '/' + total;
+  document.getElementById('end-moves-val').textContent = moveCount;
+
+  const bests  = loadBests();
+  const bk     = isDaily ? 'daily' : String(curLevel.id);
+  const isBest = bests[bk] === pct && pct > 0;
+  const msgEl  = document.getElementById('end-msg');
+  msgEl.textContent =
+    isBest      ? '\u2736 new best \u2014 ' + pct + '%' :
+    pct >= 85   ? 'great run' :
+    pct >= 65   ? 'almost there' : 'try again';
+  msgEl.style.color = pct >= 85 ? '#a8e86a' : pct >= 65 ? 'var(--gold)' : 'var(--tdim)';
+
+  buildEndLevelCards();
+
+  // Server / file:// detection
+  const statusEl = document.getElementById('end-server-status');
+  const nameIn   = document.getElementById('end-name-input');
+  const saveBtn  = document.getElementById('end-save-btn');
+
+  if (location.protocol === 'file:') {
+    statusEl.textContent = '\u26a0 open at localhost:3000 to save scores';
+    statusEl.style.color = 'var(--gold)';
+    nameIn.disabled = true;
+    saveBtn.disabled = true;
+  } else {
+    statusEl.textContent = '';
+    nameIn.disabled  = false;
+    saveBtn.disabled = false;
+    saveBtn.textContent = 'save';
+    saveBtn.style.background = '';
+    saveBtn.style.color = '';
+  }
+
+  if (savedName) nameIn.value = savedName;
+  document.getElementById('end-rank-msg').textContent = '';
+  scoreSaved = false;
+
+  showOverlay('end-screen');
+}
+
+function buildEndLevelCards() {
+  const cards  = document.getElementById('end-level-cards');
+  const bests  = loadBests();
+  const nextId = curLevel.id + 1;
+
+  cards.innerHTML = LEVELS.map(lv => {
+    const best     = bests[String(lv.id)];
+    const isCur    = !isDaily && lv.id === curLevel.id;
+    const isNext   = !isDaily && lv.id === nextId;
+    const unlocked = isLevelUnlocked(lv);
+    const bestTxt  = best != null ? best + '%' : '\u2014';
+    const bestCol  = best != null ? lv.color : 'var(--muted)';
+
+    let tag = '';
+    if (!unlocked)   tag = `<span class="elc-tag tag-locked">${lv.unlockReq}</span>`;
+    else if (isCur)  tag = '<span class="elc-tag tag-current">playing</span>';
+    else if (isNext) tag = '<span class="elc-tag tag-next">try next</span>';
+
+    return `<div class="end-lcard${isCur ? ' is-current' : ''}${!unlocked ? ' locked' : ''}"
+      role="listitem" tabindex="${unlocked ? 0 : -1}"
+      data-lid="${lv.id}" aria-disabled="${!unlocked}"
+      aria-label="Level ${lv.id}: ${lv.name}, ${lv.desc}${best != null ? ', best ' + bestTxt : ''}">
+      <div class="elc-num" style="color:${lv.color}">${lv.id}</div>
+      <div class="elc-body">
+        <div class="elc-name" style="color:${isCur ? lv.color : 'var(--text)'}">${lv.name}</div>
+        <div class="elc-desc">${lv.desc}</div>
+      </div>
+      <div class="elc-right">
+        <div class="elc-best" style="color:${bestCol}">${bestTxt}</div>
+        ${tag}
+      </div>
+    </div>`;
+  }).join('');
+
+  cards.querySelectorAll('.end-lcard:not(.locked)').forEach(el => {
+    const activate = () => {
+      curLevel = LEVELS.find(l => l.id === parseInt(el.dataset.lid));
+      isDaily  = false;
+      hideOverlay('end-screen');
+      restart();
+    };
+    el.addEventListener('click', activate);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(); } });
+  });
+}
+
+// ── Score Save ─────────────────────────────────────────────────────
+document.getElementById('end-save-btn').addEventListener('click', saveScore);
+document.getElementById('end-name-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') saveScore();
+  e.stopPropagation();
+});
+
+async function saveScore() {
+  if (!pendingScore || scoreSaved) return;
+  // Prevent double-submit on rapid clicks
+  if (document.getElementById('end-save-btn').disabled) return;
+  if (location.protocol === 'file:') {
+    const r = document.getElementById('end-rank-msg');
+    r.textContent = 'open http://localhost:3000 to save scores';
+    r.style.color = 'var(--gold)';
+    return;
+  }
+
+  const nameIn = document.getElementById('end-name-input');
+  const name   = nameIn.value.trim() || 'anon';
+  savedName    = name;
+  ls.set(STORE.name, name);
+
+  const btn    = document.getElementById('end-save-btn');
+  const rankEl = document.getElementById('end-rank-msg');
+  btn.disabled     = true;
+  btn.textContent  = 'saving\u2026';
+  rankEl.textContent = '';
+  rankEl.style.color = 'var(--accent)';
+
+  try {
+    const isD      = pendingScore.isDaily;
+    const endpoint = isD ? '/api/daily/scores' : '/api/scores';
+    const level    = typeof pendingScore.level === 'number' ? pendingScore.level : curLevel.id;
+    const body     = { name, pct: pendingScore.pct, moves: pendingScore.moves };
+    if (!isD) body.level = level;
+
+    const r = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (r.status === 404) throw new Error('route_not_found');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+
+    rankEl.textContent = '#' + d.rank + ' of ' + d.total +
+      (isD ? ' on daily' : ' on level ' + level);
+    scoreSaved = true;
+    btn.textContent  = 'saved ✓';
+    btn.style.background = 'var(--dim)';
+    btn.style.color = 'var(--text)';
+  } catch (err) {
+    console.error('Score save error:', err);
+    rankEl.style.color = 'var(--danger)';
+    if (err.message === 'route_not_found') {
+      rankEl.textContent = 'restart the server with "npm start" and reload';
+    } else if (err.message === 'Failed to fetch' || err.name === 'TypeError') {
+      rankEl.textContent = 'can’t reach server — run "npm start" then open localhost:3000';
+    } else {
+      rankEl.textContent = 'error (' + err.message + ') — check server terminal';
+    }
+    btn.disabled    = false;
+    btn.textContent = 'retry';
+  }
+}
+
+// ── Achievements ───────────────────────────────────────────────────
+function checkAchievements({ pct, moves, level, daily, stats }) {
+  const unlocked = loadAch();
+  const unlock = id => {
+    if (unlocked.includes(id)) return;
+    unlocked.push(id);
+    saveAch(unlocked);
+    const def = ACHIEVEMENTS.find(a => a.id === id);
+    if (def) showAchToast(def);
+  };
+
+  if (pct === 100) unlock('first_perfect');
+  if (undosLeft === cfg().undos) unlock('no_undo'); // used 0 undos
+  if (pct === 100 && level >= 2 && moves <= 14) unlock('speed_15');
+  if ((stats.games || 0) >= 25) unlock('veteran');
+  if ((stats.high90s || 0) >= 5) unlock('high_roller');
+  if (!daily && level === 5) unlock('abyss_done');
+  if (daily) unlock('daily_done');
+  const bests = loadBests();
+  if ([1,2,3,4,5].every(i => (bests[String(i)] || 0) >= 100)) unlock('completionist');
+}
+
+// ── Medals ─────────────────────────────────────────────────────────
+function checkMedals(pct, lv) {
+  if (pct < 90) return;
+  const medals = loadMedals();
+  const awards = pct >= 100
+    ? [{ t: 100, icon: '&#x1F947;', title: 'PERFECT', sub: '100% on ' + lv.name.toLowerCase() }]
+    : [{ t: 90,  icon: '&#x1F948;', title: 'GOLD RUN', sub: 'first 90%+ on ' + lv.name.toLowerCase() }];
+  awards.forEach(({ t, icon, title, sub }) => {
+    const k = String(lv.id) + '_' + t;
+    if (medals[k]) return;
+    medals[k] = true;
+    saveMedals(medals);
+    setTimeout(() => showMedal(icon, title, sub), 1400);
+  });
+}
+
+function showMedal(icon, title, sub) {
+  document.getElementById('medal-icon').innerHTML = icon;
+  document.getElementById('medal-title').textContent = title;
+  document.getElementById('medal-sub').textContent = sub;
+  // Re-trigger animation
+  const el = document.getElementById('medal-icon');
+  el.style.animation = 'none';
+  void el.offsetWidth;
+  el.style.animation = '';
+  showOverlay('medal-overlay');
+}
+
+document.getElementById('medal-close').addEventListener('click', () => {
+  hideOverlay('medal-overlay');
+});
+
+let toastTimer = null;
+function showAchToast(def) {
+  const t = document.getElementById('ach-toast');
+  document.getElementById('toast-icon').innerHTML = def.icon;
+  document.getElementById('toast-name').textContent = def.name;
+  t.classList.remove('hide'); t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.classList.remove('show'); t.classList.add('hide'); }, 3500);
+}
+
+function buildAchPanel() {
+  const unlocked = loadAch();
+  document.getElementById('ach-list').innerHTML = ACHIEVEMENTS.map(a => `
+    <div class="ach-item ${unlocked.includes(a.id) ? 'unlocked' : ''}" role="listitem">
+      <div class="ach-icon" aria-hidden="true">${a.icon}</div>
+      <div>
+        <div class="ach-name">${a.name}</div>
+        <div class="ach-desc">${a.desc}</div>
+      </div>
+    </div>`).join('');
+}
+
+// ── Confetti ───────────────────────────────────────────────────────
+let confettiRaf = null;
+function doConfetti() {
+  const cv  = document.getElementById('confetti');
+  cv.width  = window.innerWidth;
+  cv.height = window.innerHeight;
+  const ctx  = cv.getContext('2d');
+  const cols = ['#d4f064','#64e0f0','#f5c842','#ff5252','#ff8c42','#ff00ff'];
+  const memOk = !navigator.deviceMemory || navigator.deviceMemory >= 2;
+  const pts  = Array.from({ length: memOk ? 90 : 35 }, () => ({
+    x: Math.random() * cv.width, y: -20 - Math.random() * 100,
+    vx: (Math.random() - 0.5) * 5, vy: Math.random() * 3 + 2,
+    color: cols[Math.floor(Math.random() * cols.length)],
+    size: Math.random() * 8 + 4, rot: Math.random() * Math.PI * 2,
+    rv: (Math.random() - 0.5) * 0.15,
+  }));
+
+  // Cancel after 6 seconds regardless of particle state
+  const hardStop = setTimeout(() => {
+    cancelAnimationFrame(confettiRaf);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+  }, 6000);
+
+  cancelAnimationFrame(confettiRaf);
+  (function draw() {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    let alive = false;
+    pts.forEach(p => {
+      p.x += p.vx; p.y += p.vy; p.rot += p.rv; p.vy += 0.06;
+      if (p.y < cv.height) alive = true;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.fillStyle = p.color; ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+      ctx.restore();
+    });
+    if (alive) {
+      confettiRaf = requestAnimationFrame(draw);
+    } else {
+      clearTimeout(hardStop);
+      ctx.clearRect(0, 0, cv.width, cv.height);
+    }
+  })();
+}
+
+// ── Tutorial ───────────────────────────────────────────────────────
+function maybeShowTutorial() {
+  // true = first run (never set = never seen tutorial)
+  if (ls.get(STORE.firstRun, true)) {
+    showOverlay('tutorial-overlay');
+  }
+}
+
+document.getElementById('tut-start').addEventListener('click', () => {
+  ls.set(STORE.firstRun, false);
+  hideOverlay('tutorial-overlay');
+});
+
+// ── Overlays ───────────────────────────────────────────────────────
+const showOverlay = id => document.getElementById(id).classList.add('show');
+const hideOverlay = id => document.getElementById(id).classList.remove('show');
+function closeAll() {
+  ['tutorial-overlay','end-screen','level-overlay','board-overlay',
+   'settings-overlay','stats-overlay','ach-overlay','perfect-overlay',
+   'medal-overlay'].forEach(hideOverlay);
+}
+
+['level-overlay','board-overlay','settings-overlay','stats-overlay','ach-overlay'].forEach(id => {
+  document.getElementById(id).addEventListener('click', e => {
+    if (e.target === document.getElementById(id)) hideOverlay(id);
+  });
+});
+
+// ── Level Panel ───────────────────────────────────────────────────
+function buildLevelPanel() {
+  const list  = document.getElementById('level-list');
+  const bests = loadBests();
+  list.innerHTML = '';
+  LEVELS.forEach(lv => {
+    const best     = bests[String(lv.id)];
+    const unlocked = isLevelUnlocked(lv);
+    const div = document.createElement('div');
+    div.className  = 'level-btn' +
+      (lv.id === curLevel.id && !isDaily ? ' sel' : '') +
+      (!unlocked ? ' locked-lv' : '');
+    div.setAttribute('role', 'listitem');
+    div.innerHTML =
+      `<div class="lname" style="color:${lv.color}">${lv.name}</div>` +
+      `<div class="ldesc">${lv.desc}</div>` +
+      `<div class="lmods">${lv.mods.map(m => `<span class="mod-pill">${m}</span>`).join('')}</div>` +
+      (unlocked
+        ? `<div class="lbest">${best != null ? best + '% best' : 'not played'}</div>`
+        : `<div class="lunlock">&#x1F512; ${lv.unlockReq}</div>`);
+    if (unlocked) {
+      div.style.cursor = 'pointer';
+      div.addEventListener('click', () => {
+        curLevel = lv; isDaily = false; closeAll(); restart();
+      });
+    }
+    list.appendChild(div);
+  });
+}
+
+// ── Scoreboard ────────────────────────────────────────────────────
+function updateDailyCountdown() {
+  const now      = new Date();
+  const midnight = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+  const msLeft   = midnight - now;
+  const h = Math.floor(msLeft / 3600000);
+  const m = Math.floor((msLeft % 3600000) / 60000);
+  const el = document.getElementById('daily-countdown');
+  if (boardTab === 'daily') {
+    el.textContent = `resets in ${h}h ${m}m`;
+    el.style.display = '';
+  } else {
+    el.style.display = 'none';
+  }
+}
+
+function renderScoreRows(scores, allScores) {
+  if (!scores.length) return '<tr><td colspan="4" class="empty-msg">no scores yet \u2014 be first!</td></tr>';
+
+  let rows = scores.map((s, i) => {
+    const rc  = ['', 'r1', 'r2', 'r3'][i] || '';
+    const you = savedName && s.name === savedName;
+    return `<tr class="${you ? 'you' : ''}">
+      <td class="${rc}">${i + 1}</td>
+      <td style="max-width:110px;overflow:hidden;text-overflow:ellipsis">
+        ${esc(s.name)}${you ? ' \u25C4' : ''}</td>
+      <td class="${rc}">${s.pct}%</td>
+      <td style="color:var(--tdim)">${s.moves}</td>
+    </tr>`;
+  }).join('');
+
+  // If the player has a score but isn't in the top 10, append their rank
+  if (savedName && allScores) {
+    const inTop = scores.some(s => s.name === savedName);
+    if (!inTop) {
+      const myIdx = allScores.findIndex(s => s.name === savedName);
+      if (myIdx >= 0) {
+        const s = allScores[myIdx];
+        rows += `<tr><td colspan="4" style="padding:4px 6px;opacity:.4;font-size:9px;
+          text-align:center;letter-spacing:.1em;border-top:1px solid var(--dim)">
+          \u22ef</td></tr>
+          <tr class="you">
+          <td>${myIdx + 1}</td>
+          <td style="max-width:110px;overflow:hidden;text-overflow:ellipsis">${esc(s.name)} \u25C4</td>
+          <td>${s.pct}%</td>
+          <td style="color:var(--tdim)">${s.moves}</td></tr>`;
+      }
+    }
+  }
+  return rows;
+}
+
+async function loadBoard() {
+  buildBoardTabs();
+  updateDailyCountdown();
+  const tbody  = document.getElementById('board-body');
+  const cacheK = 'tab_' + boardTab;
+  const cache  = loadSCache();
+
+  // Show cached scores immediately while fetching
+  if (cache[cacheK]) {
+    const cached = cache[cacheK];
+    tbody.innerHTML = renderScoreRows(cached.slice(0, 10), cached);
+    // Subtle indicator that we're refreshing
+    tbody.style.opacity = '0.6';
+  } else {
+    tbody.innerHTML = '<tr><td colspan="4" class="empty-msg">loading…</td></tr>';
+  }
+
+  if (location.protocol === 'file:') {
+    tbody.innerHTML = '<tr><td colspan="4" class="empty-msg">open localhost:3000 to see scores</td></tr>';
+    tbody.style.opacity = '1';
+    return;
+  }
+
+  try {
+    let scores, allScores;
+    if (boardTab === 'daily') {
+      const r = await fetch('/api/daily/scores');
+      if (!r.ok) throw new Error(r.status);
+      scores = (await r.json()).scores || [];
+      allScores = scores;
+    } else {
+      const r = await fetch('/api/scores?level=' + boardTab + '&all=1');
+      if (!r.ok) throw new Error(r.status);
+      allScores = await r.json();
+      scores = allScores.slice(0, 10);
+    }
+    // Update cache
+    cache[cacheK] = allScores;
+    saveSCache(cache);
+    tbody.innerHTML = renderScoreRows(scores, allScores);
+    tbody.style.opacity = '1';
+  } catch {
+    tbody.style.opacity = '1';
+    if (cache[cacheK]) {
+      const note = document.createElement('tr');
+      note.innerHTML = '<td colspan="4" style="font-size:9px;color:var(--tdim);text-align:center;padding:4px">cached — server offline</td>';
+      tbody.appendChild(note);
+    } else {
+      tbody.innerHTML = '<tr><td colspan="4" class="empty-msg">server offline — run "npm start"</td></tr>';
+    }
+  }
+}
+
+function buildBoardTabs() {
+  const tabs = document.getElementById('board-tabs');
+  tabs.innerHTML = '';
+  [...LEVELS.map(l => ({ id: l.id, label: 'Lv' + l.id })), { id: 'daily', label: 'Daily' }]
+    .forEach(t => {
+      const el = document.createElement('div');
+      el.className = 'tab' + (t.id === boardTab ? ' active' : '');
+      el.textContent = t.label;
+      el.setAttribute('role', 'tab');
+      el.setAttribute('aria-selected', t.id === boardTab ? 'true' : 'false');
+      el.addEventListener('click', () => { boardTab = t.id; loadBoard(); });
+      tabs.appendChild(el);
+    });
+}
+
+// ── Settings Panel ────────────────────────────────────────────────
+function applySettingsUI() {
+  document.getElementById('sound-toggle').checked = getPref('sound');
+  document.getElementById('hints-toggle').checked = getPref('hints');
+  document.getElementById('haptic-toggle').checked = getPref('haptics');
+  document.getElementById('vol-slider').value = getPref('volume');
+  document.getElementById('vol-row').style.opacity = getPref('sound') ? '1' : '0.35';
+  document.body.classList.toggle('hints-on', getPref('hints'));
+}
+
+document.getElementById('sound-toggle').addEventListener('change', e => {
+  setPref('sound', e.target.checked);
+  document.getElementById('vol-row').style.opacity = e.target.checked ? '1' : '0.35';
+});
+let volPreviewTimer = null;
+document.getElementById('vol-slider').addEventListener('input', e => {
+  setPref('volume', parseInt(e.target.value));
+  // Play a quick tone after 120ms of no movement so it doesn't fire on every pixel
+  clearTimeout(volPreviewTimer);
+  volPreviewTimer = setTimeout(() => {
+    if (getPref('sound')) softTone(523.25, 0.22, 0.14);
+  }, 120);
+});
+document.getElementById('vol-test-btn').addEventListener('click', () => {
+  if (!getPref('sound')) return;
+  softChord([523.25, 659.26, 783.99], 0.5, 0.14, 110); // C E G
+});
+document.getElementById('haptic-toggle').addEventListener('change', e => {
+  setPref('haptics', e.target.checked);
+  if (e.target.checked && navigator.vibrate) navigator.vibrate(30);
+});
+document.getElementById('hints-toggle').addEventListener('change', e => {
+  setPref('hints', e.target.checked);
+  document.body.classList.toggle('hints-on', e.target.checked);
+  render();
+});
+document.querySelectorAll('.theme-swatch').forEach(s => {
+  s.addEventListener('click', () => applyTheme(s.dataset.t));
+  s.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); applyTheme(s.dataset.t); }
+  });
+});
+
+// ── Stats Panel ───────────────────────────────────────────────────
+function buildStats() {
+  const stats = loadStats();
+  const bests = loadBests();
+  const avg   = stats.games ? Math.round(stats.totalPct / stats.games) : 0;
+  document.getElementById('stat-grid').innerHTML = [
+    ['Games',    stats.games || 0],
+    ['Perfects', stats.perfects || 0],
+    ['90%+ runs',stats.high90s || 0],
+    ['Average',  avg + '%'],
+  ].map(([l, v]) =>
+    `<div class="stat-card"><div class="stat-val">${v}</div><div class="stat-label">${l}</div></div>`
+  ).join('');
+
+  document.getElementById('level-bests').innerHTML = LEVELS.map(lv => {
+    const b   = bests[String(lv.id)];
+    const bar = b || 0;
+    return `<div style="display:flex;align-items:center;gap:8px;font-size:10px;letter-spacing:.1em">
+      <span style="color:${lv.color};min-width:80px">${lv.name}</span>
+      <div style="flex:1;height:4px;background:var(--dim);border-radius:2px">
+        <div style="width:${bar}%;height:100%;background:${lv.color};border-radius:2px;
+          transition:width .5s ease-out"></div>
+      </div>
+      <span style="color:var(--tdim);min-width:34px;text-align:right">
+        ${b != null ? b + '%' : '\u2014'}</span>
+    </div>`;
+  }).join('');
+}
+
+document.getElementById('end-play-again').addEventListener('click', () => {
+  hideOverlay('end-screen');
+  restart();
+});
+
+// ── Wire Up Buttons ───────────────────────────────────────────────
+document.getElementById('restart-btn').addEventListener('click',  () => restart());
+document.getElementById('levels-btn').addEventListener('click',   () => { buildLevelPanel(); showOverlay('level-overlay'); });
+document.getElementById('level-badge').addEventListener('click',  () => { buildLevelPanel(); showOverlay('level-overlay'); });
+document.getElementById('level-badge').addEventListener('keydown',e => {
+  if (e.key === 'Enter') { buildLevelPanel(); showOverlay('level-overlay'); }
+});
+document.getElementById('board-btn').addEventListener('click', () => {
+  boardTab = isDaily ? 'daily' : curLevel.id;
+  loadBoard(); showOverlay('board-overlay');
+});
+document.getElementById('daily-btn').addEventListener('click', async () => {
+  try {
+    const r = await fetch('/api/daily');
+    if (!r.ok) throw new Error();
+    const { seed } = await r.json();
+    restart(null, mkRng(seed), true);
+  } catch {
+    // Fallback: client-side date seed
+    const date = new Date().toISOString().slice(0, 10);
+    const seed = date.split('-').reduce((a, n) => a * 1000 + parseInt(n), 0);
+    restart(null, mkRng(seed), true);
+  }
+});
+document.getElementById('settings-btn').addEventListener('click', () => showOverlay('settings-overlay'));
+document.getElementById('close-levels').addEventListener('click',  () => hideOverlay('level-overlay'));
+document.getElementById('close-board').addEventListener('click',   () => hideOverlay('board-overlay'));
+document.getElementById('close-settings').addEventListener('click',() => hideOverlay('settings-overlay'));
+document.getElementById('stats-btn').addEventListener('click',     () => { buildStats(); showOverlay('stats-overlay'); });
+document.getElementById('close-stats').addEventListener('click',   () => hideOverlay('stats-overlay'));
+document.getElementById('ach-btn').addEventListener('click',       () => { buildAchPanel(); showOverlay('ach-overlay'); });
+document.getElementById('close-ach').addEventListener('click',     () => hideOverlay('ach-overlay'));
+document.getElementById('perfect-continue').addEventListener('click', () => {
+  hideOverlay('perfect-overlay');
+  showEndScreen(100);
+});
+
+// ── Keyboard ──────────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  // Never intercept when typing a name
+  if (document.activeElement === document.getElementById('end-name-input')) return;
+
+  if (e.key === 'Escape') { closeAll(); return; }
+
+  const anyOpen = ['tutorial-overlay','end-screen','level-overlay','board-overlay',
+    'settings-overlay','stats-overlay','ach-overlay','perfect-overlay']
+    .some(id => document.getElementById(id).classList.contains('show'));
+  if (anyOpen) return;
+
+  const moves = {
+    ArrowUp: [0,-1], ArrowDown: [0,1], ArrowLeft: [-1,0], ArrowRight: [1,0],
+    w: [0,-1], s: [0,1], a: [-1,0], d: [1,0],
+    W: [0,-1], S: [0,1], A: [-1,0], D: [1,0],
+  };
+  if (moves[e.key]) { e.preventDefault(); move(...moves[e.key]); return; }
+  if (e.key === 'r' || e.key === 'R') { restart(); return; }
+  if (e.key === 'u' || e.key === 'U' || e.key === 'z' || e.key === 'Z') { undoMove(); }
+});
+
+// ── D-pad with auto-repeat ────────────────────────────────────────
+let dpadRepeatTimer    = null;
+let dpadRepeatInterval = null;
+
+function startDpadMove(dir) {
+  move(...dir);
+  dpadRepeatTimer = setTimeout(() => {
+    dpadRepeatInterval = setInterval(() => move(...dir), 100);
+  }, 280);
+}
+
+function stopDpad() {
+  clearTimeout(dpadRepeatTimer);
+  clearInterval(dpadRepeatInterval);
+  dpadRepeatTimer = dpadRepeatInterval = null;
+}
+
+[['btn-up',[0,-1]], ['btn-down',[0,1]], ['btn-left',[-1,0]], ['btn-right',[1,0]]].forEach(([id, dir]) => {
+  const btn = document.getElementById(id);
+  btn.addEventListener('mousedown',  () => { btn.classList.add('pressed'); startDpadMove(dir); });
+  btn.addEventListener('touchstart', e  => { e.preventDefault(); btn.classList.add('pressed'); startDpadMove(dir); }, { passive: false });
+  btn.addEventListener('mouseup',    () => { btn.classList.remove('pressed'); stopDpad(); });
+  btn.addEventListener('mouseleave', () => { btn.classList.remove('pressed'); stopDpad(); });
+  btn.addEventListener('touchend',   () => { btn.classList.remove('pressed'); stopDpad(); });
+});
+
+document.getElementById('undo-btn').addEventListener('click', undoMove);
+
+// ── Touch/Swipe ───────────────────────────────────────────────────
+let t0 = null;
+document.addEventListener('touchstart', e => {
+  if (e.target.closest('.cbtn, #undo-btn, .txt-btn, .overlay, .panel')) return;
+  t0 = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+}, { passive: true });
+document.addEventListener('touchend', e => {
+  if (!t0) return;
+  const dx = e.changedTouches[0].clientX - t0.x;
+  const dy = e.changedTouches[0].clientY - t0.y;
+  if (Math.abs(dx) < 14 && Math.abs(dy) < 14) { t0 = null; return; }
+  Math.abs(dx) > Math.abs(dy) ? move(dx > 0 ? 1 : -1, 0) : move(0, dy > 0 ? 1 : -1);
+  t0 = null;
+}, { passive: true });
+
+// ── Resize (debounced) ────────────────────────────────────────────
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { if (!over) { applyGridSize(); render(); } }, 150);
+});
+
+// ── Helpers ───────────────────────────────────────────────────────
+function esc(s) { return String(s).replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+
+// ── Daily Date Label + Reset Countdown ───────────────────────────
+function updateDailyBtnLabel() {
+  const today = new Date().toISOString().slice(5, 10); // MM-DD
+  document.getElementById('daily-btn-date').textContent = today;
+}
+
+function updateDailyCountdownMain() {
+  const el = document.getElementById('daily-reset');
+  if (!el) return;
+  const now = new Date();
+  const midnight = new Date(Date.UTC(
+    now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1
+  ));
+  const ms = midnight - now;
+  const h  = Math.floor(ms / 3_600_000);
+  const m  = Math.floor((ms % 3_600_000) / 60_000);
+  const s  = Math.floor((ms % 60_000) / 1_000);
+  el.textContent = `daily resets in ${h}h ${String(m).padStart(2,'0')}m ${String(s).padStart(2,'0')}s`;
+  el.classList.toggle('active', isDaily);
+}
+updateDailyBtnLabel();
+updateDailyCountdownMain();
+setInterval(updateDailyCountdownMain, 1000);
+
+// ── Init ──────────────────────────────────────────────────────────
+applyTheme(ls.get(STORE.theme, 'dark'));
+applySettingsUI();
+restart();
+maybeShowTutorial();
+</script>
+</body>
+</html>
