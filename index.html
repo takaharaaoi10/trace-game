@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRACE — cover every tile</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:#08080a;
+  --surface:#111114;
+  --tile:#1a1a1f;
+  --tile-b:#252529;
+  --accent:#d4f064;
+  --accent-dim:rgba(212,240,100,.12);
+  --text:#e2e2ea;
+  --muted:#4a4a55;
+  --tdim:#5a5a68;
+  --danger:#ff5252;
+  --gold:#f5c842;
+}
+
+html,body{
+  width:100%;min-height:100%;
+  background:var(--bg);color:var(--text);
+  font-family:'DM Mono',monospace;
+  overflow-x:hidden;
+}
+
+/* ── Grain overlay ── */
+body::before{
+  content:'';position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.035;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ── Animated grid background ── */
+#bg-grid{
+  position:fixed;inset:0;z-index:0;pointer-events:none;
+  display:grid;
+  grid-template-columns:repeat(16,1fr);
+  grid-template-rows:repeat(10,1fr);
+  gap:3px;padding:3px;opacity:.22;
+}
+.bg-cell{
+  border-radius:3px;
+  background:var(--tile);
+  transition:background .4s,opacity .4s;
+}
+.bg-cell.lit{background:var(--accent);opacity:.7}
+.bg-cell.trail{background:var(--bg);opacity:.3}
+
+/* ── Main layout ── */
+#page{
+  position:relative;z-index:1;
+  min-height:100vh;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  padding:40px 20px 60px;
+  gap:0;
+}
+
+/* ── Hero ── */
+#hero{text-align:center;margin-bottom:52px}
+
+#logo{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:clamp(80px,18vw,160px);
+  letter-spacing:.08em;line-height:.9;
+  color:var(--accent);
+  text-shadow:0 0 80px rgba(212,240,100,.2);
+  opacity:0;transform:translateY(16px);
+  animation:fadein .6s .1s ease-out forwards;
+}
+
+#tagline{
+  font-size:clamp(10px,2.4vw,13px);
+  letter-spacing:.28em;text-transform:uppercase;
+  color:var(--tdim);margin-top:14px;
+  opacity:0;animation:fadein .5s .35s ease-out forwards;
+}
+
+#sub-tagline{
+  font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--muted);margin-top:6px;
+  opacity:0;animation:fadein .5s .5s ease-out forwards;
+}
+
+@keyframes fadein{to{opacity:1;transform:translateY(0)}}
+
+/* ── Level grid ── */
+#level-section{
+  width:100%;max-width:680px;
+  opacity:0;animation:fadein .5s .55s ease-out forwards;
+}
+
+#section-label{
+  font-size:9px;letter-spacing:.26em;text-transform:uppercase;
+  color:var(--tdim);text-align:center;margin-bottom:16px;
+}
+
+#levels{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(196px,1fr));
+  gap:10px;
+}
+
+.lv-card{
+  display:flex;flex-direction:column;
+  background:var(--surface);
+  border:1px solid var(--tile-b);
+  border-radius:12px;
+  padding:18px 18px 16px;
+  text-decoration:none;color:inherit;
+  position:relative;overflow:hidden;
+  transition:border-color .18s,transform .18s,box-shadow .18s;
+  cursor:pointer;
+}
+.lv-card::before{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse at 50% 0%,var(--card-glow,transparent) 0%,transparent 70%);
+  opacity:0;transition:opacity .2s;pointer-events:none;
+}
+.lv-card:hover{
+  border-color:var(--card-color);
+  transform:translateY(-3px);
+  box-shadow:0 8px 40px rgba(0,0,0,.4),0 0 0 1px var(--card-color);
+}
+.lv-card:hover::before{opacity:1}
+.lv-card.locked{opacity:.38;pointer-events:none;filter:grayscale(.4)}
+
+.lv-num{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:48px;line-height:1;letter-spacing:.06em;
+  color:var(--card-color);margin-bottom:4px;
+}
+.lv-name{
+  font-size:13px;font-weight:500;letter-spacing:.1em;
+  color:var(--text);margin-bottom:4px;
+}
+.lv-desc{
+  font-size:10px;letter-spacing:.1em;color:var(--tdim);
+  line-height:1.5;flex:1;
+}
+.lv-mods{
+  display:flex;flex-wrap:wrap;gap:4px;margin-top:10px;
+}
+.lv-mod{
+  font-size:8px;letter-spacing:.1em;text-transform:uppercase;
+  padding:2px 6px;border-radius:3px;
+  background:var(--tile);color:var(--tdim);
+}
+.lv-best{
+  font-size:9px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--card-color);margin-top:8px;opacity:.7;
+}
+.lv-lock-msg{
+  font-size:9px;letter-spacing:.1em;color:var(--tdim);
+  margin-top:8px;
+}
+.lv-arrow{
+  position:absolute;top:16px;right:16px;
+  font-size:16px;color:var(--card-color);opacity:0;
+  transition:opacity .18s,transform .18s;
+}
+.lv-card:hover .lv-arrow{opacity:.8;transform:translateX(3px)}
+
+/* ── Daily card ── */
+#daily-section{
+  width:100%;max-width:680px;margin-top:10px;
+  opacity:0;animation:fadein .5s .7s ease-out forwards;
+}
+#daily-card{
+  display:flex;align-items:center;justify-content:space-between;
+  background:var(--surface);border:1px solid var(--tile-b);
+  border-radius:12px;padding:16px 20px;
+  text-decoration:none;color:inherit;
+  transition:border-color .18s,transform .18s,box-shadow .18s;
+  cursor:pointer;position:relative;overflow:hidden;
+}
+#daily-card::before{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse at 0% 50%,rgba(100,224,240,.07) 0%,transparent 70%);
+  pointer-events:none;
+}
+#daily-card:hover{
+  border-color:rgba(100,224,240,.5);
+  transform:translateY(-2px);
+  box-shadow:0 6px 32px rgba(0,0,0,.35);
+}
+#daily-left{}
+#daily-eyebrow{
+  font-size:8px;letter-spacing:.24em;text-transform:uppercase;
+  color:rgba(100,224,240,.6);margin-bottom:4px;
+}
+#daily-title{
+  font-family:'Bebas Neue',sans-serif;font-size:28px;
+  letter-spacing:.1em;color:#64e0f0;line-height:1;
+}
+#daily-desc{
+  font-size:10px;letter-spacing:.1em;color:var(--tdim);margin-top:4px;
+}
+#daily-timer{
+  font-size:9px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--tdim);text-align:right;
+}
+#daily-timer span{display:block;font-size:14px;color:rgba(100,224,240,.7);
+  letter-spacing:.06em;margin-bottom:2px}
+
+/* ── How it works ── */
+#how{
+  width:100%;max-width:680px;margin-top:32px;
+  display:flex;gap:10px;flex-wrap:wrap;
+  opacity:0;animation:fadein .5s .85s ease-out forwards;
+}
+.how-item{
+  flex:1;min-width:140px;
+  display:flex;align-items:flex-start;gap:10px;
+  padding:12px 14px;
+  background:color-mix(in srgb,var(--surface) 60%,transparent);
+  border:1px solid var(--tile-b);border-radius:9px;
+}
+.how-icon{font-size:18px;flex-shrink:0;margin-top:1px}
+.how-text{font-size:10px;letter-spacing:.08em;line-height:1.55;color:var(--tdim)}
+.how-text strong{color:var(--text);display:block;margin-bottom:2px;letter-spacing:.1em;font-size:10px}
+
+/* ── Footer ── */
+#footer{
+  margin-top:40px;font-size:9px;letter-spacing:.18em;
+  text-transform:uppercase;color:var(--muted);text-align:center;
+  opacity:0;animation:fadein .5s 1s ease-out forwards;
+}
+
+/* ── Responsive ── */
+@media(max-width:480px){
+  #levels{grid-template-columns:1fr 1fr}
+  #logo{font-size:clamp(72px,22vw,120px)}
+}
+@media(max-width:340px){
+  #levels{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- Animated background grid -->
+<div id="bg-grid"></div>
+
+<div id="page">
+
+  <!-- Hero -->
+  <div id="hero">
+    <div id="logo">TRACE</div>
+    <div id="tagline">cover every tile before you're trapped</div>
+    <div id="sub-tagline">one path &nbsp;·&nbsp; no second chances &nbsp;·&nbsp; 100% is possible</div>
+  </div>
+
+  <!-- Levels -->
+  <div id="level-section">
+    <div id="section-label">choose a level</div>
+    <div id="levels"></div>
+  </div>
+
+  <!-- Daily -->
+  <div id="daily-section">
+    <a id="daily-card" href="/game.html?daily=1">
+      <div id="daily-left">
+        <div id="daily-eyebrow">today only</div>
+        <div id="daily-title">Daily Challenge</div>
+        <div id="daily-desc">same board for everyone &nbsp;·&nbsp; 6×6 with obstacles</div>
+      </div>
+      <div id="daily-timer">
+        <span id="timer-val">--:--:--</span>
+        until reset
+      </div>
+    </a>
+  </div>
+
+  <!-- How it works -->
+  <div id="how">
+    <div class="how-item">
+      <div class="how-icon">→</div>
+      <div class="how-text"><strong>Move</strong>arrow keys, WASD, or swipe</div>
+    </div>
+    <div class="how-item">
+      <div class="how-icon">◼</div>
+      <div class="how-text"><strong>Vanish</strong>tiles disappear when you leave</div>
+    </div>
+    <div class="how-item">
+      <div class="how-icon">↩</div>
+      <div class="how-text"><strong>Undo</strong>limited — use wisely</div>
+    </div>
+    <div class="how-item">
+      <div class="how-icon">★</div>
+      <div class="how-text"><strong>Perfect</strong>100% coverage is possible on every level</div>
+    </div>
+  </div>
+
+  <div id="footer">TRACE &nbsp;·&nbsp; a grid puzzle game</div>
+</div>
+
+<script>
+// ── Level config (mirrors game.html) ──────────────────────────────
+const LEVELS = [
+  { id:1, name:'ROOKIE',   color:'#7eb85a', desc:'4×4 grid · easy start',          mods:['5 undos'],                        unlockReq:null },
+  { id:2, name:'STANDARD', color:'#d4f064', desc:'6×6 grid · the classic experience',mods:['3 undos'],                       unlockReq:null },
+  { id:3, name:'EXPERT',   color:'#f5c842', desc:'6×6 · obstacles · random start',  mods:['obstacles','random start','2 undos'],unlockReq:null },
+  { id:4, name:'NIGHTMARE',color:'#ff8c42', desc:'7×7 · denser obstacles',          mods:['obstacles','1 undo'],             unlockReq:'reach 50% on Expert' },
+  { id:5, name:'ABYSS',    color:'#ff5252', desc:'8×8 · 90s timer · edge start',    mods:['timed','no undo'],                unlockReq:'reach 50% on Nightmare' },
+];
+
+function isUnlocked(lv) {
+  if (lv.id <= 3) return true;
+  try {
+    const bests = JSON.parse(localStorage.getItem('trace_bests') || '{}');
+    if (lv.id === 4) return (bests['3'] || 0) >= 50;
+    if (lv.id === 5) return (bests['4'] || 0) >= 50;
+  } catch {}
+  return false;
+}
+
+function getBest(id) {
+  try {
+    const bests = JSON.parse(localStorage.getItem('trace_bests') || '{}');
+    return bests[String(id)] ?? null;
+  } catch { return null; }
+}
+
+// ── Build level cards ─────────────────────────────────────────────
+const container = document.getElementById('levels');
+LEVELS.forEach((lv, i) => {
+  const unlocked = isUnlocked(lv);
+  const best     = getBest(lv.id);
+  const glow     = lv.color.replace('#', '');
+  const r = parseInt(glow.slice(0,2),16);
+  const g = parseInt(glow.slice(2,4),16);
+  const b = parseInt(glow.slice(4,6),16);
+
+  const a = document.createElement('a');
+  a.className   = 'lv-card' + (!unlocked ? ' locked' : '');
+  a.href        = unlocked ? `/game.html?level=${lv.id}` : '#';
+  a.style.cssText = `--card-color:${lv.color};--card-glow:rgba(${r},${g},${b},.1)`;
+  a.style.animationDelay = (0.55 + i * 0.07) + 's';
+  a.style.opacity = '0';
+  a.style.animation = `fadein .45s ${0.55 + i * 0.07}s ease-out forwards`;
+
+  a.innerHTML = `
+    <div class="lv-num">${lv.id}</div>
+    <div class="lv-name">${lv.name}</div>
+    <div class="lv-desc">${lv.desc}</div>
+    <div class="lv-mods">${lv.mods.map(m => `<span class="lv-mod">${m}</span>`).join('')}</div>
+    ${best !== null
+      ? `<div class="lv-best">best &nbsp;${best}%</div>`
+      : unlocked
+        ? `<div class="lv-best" style="opacity:.35">not played yet</div>`
+        : `<div class="lv-lock-msg">&#x1F512; ${lv.unlockReq}</div>`
+    }
+    <div class="lv-arrow">&#x2192;</div>
+  `;
+  container.appendChild(a);
+});
+
+// ── Daily reset countdown ─────────────────────────────────────────
+function updateTimer() {
+  const now      = new Date();
+  const midnight = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+  const ms       = midnight - now;
+  const h  = Math.floor(ms / 3_600_000);
+  const m  = Math.floor((ms % 3_600_000) / 60_000);
+  const s  = Math.floor((ms % 60_000) / 1_000);
+  document.getElementById('timer-val').textContent =
+    `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+updateTimer();
+setInterval(updateTimer, 1000);
+
+// ── Animated background grid ──────────────────────────────────────
+const bgGrid = document.getElementById('bg-grid');
+const COLS = 16, ROWS = 10, N = COLS * ROWS;
+const cells = [];
+for (let i = 0; i < N; i++) {
+  const d = document.createElement('div');
+  d.className = 'bg-cell';
+  bgGrid.appendChild(d);
+  cells.push(d);
+}
+
+// Simulate a wandering dot leaving a trail — mirrors the game
+let bx = Math.floor(Math.random() * COLS);
+let by = Math.floor(Math.random() * ROWS);
+const visited = new Set();
+const trail   = [];
+const DIRS = [[0,-1],[0,1],[-1,0],[1,0]];
+
+function bgTick() {
+  // Mark current as lit
+  const k = by * COLS + bx;
+  if (!visited.has(k)) {
+    visited.add(k);
+    trail.push(k);
+    cells[k].classList.add('lit');
+    cells[k].classList.remove('trail');
+  }
+
+  // Find valid moves
+  const moves = DIRS
+    .map(([dx,dy]) => [bx+dx, by+dy])
+    .filter(([nx,ny]) => nx>=0 && nx<COLS && ny>=0 && ny<ROWS && !visited.has(ny*COLS+nx));
+
+  if (moves.length === 0) {
+    // Dead end — fade trail and restart
+    setTimeout(() => {
+      trail.forEach(tk => {
+        cells[tk].classList.remove('lit');
+        cells[tk].classList.add('trail');
+      });
+      setTimeout(() => {
+        trail.forEach(tk => cells[tk].classList.remove('trail'));
+        visited.clear();
+        trail.length = 0;
+        bx = Math.floor(Math.random() * COLS);
+        by = Math.floor(Math.random() * ROWS);
+      }, 600);
+    }, 300);
+    return;
+  }
+
+  // Move to a random valid cell
+  const [nx, ny] = moves[Math.floor(Math.random() * moves.length)];
+  bx = nx; by = ny;
+}
+
+setInterval(bgTick, 90);
+</script>
+</body>
+</html>
